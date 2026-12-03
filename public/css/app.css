@@ -1,0 +1,728 @@
+﻿/* PlotEye Lite 스타일 네이비/슬레이트 다크 테마 */
+:root {
+  --bg: #0c0e14;
+  --bg-panel: #12151d;
+  --border: #262b38;
+  --border-soft: #1c212e;
+  --text: #e7eaf2;
+  --muted: #6e7891;
+  --muted-2: #9aa4bb;
+  --accent: #4d5f8f;
+  --accent-soft: rgba(93,118,178,0.18);
+  --accent-strong: #aebfe8;
+  --btn-primary: #3f4d70;
+  --warn-bg: rgba(120,80,15,0.28);
+  --warn-border: rgba(180,130,9,0.4);
+  --warn-text: #fbbf24;
+  --danger: #ef4444;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: 'Pretendard', 'Malgun Gothic', 'Segoe UI', sans-serif;
+  background: var(--bg); color: var(--text); overflow: hidden;
+}
+button, input, select, textarea { font-family: inherit; }
+
+/* ══════════════ 게이트(로그인/승인대기) ══════════════ */
+.gate {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 30% 20%, #161b2b 0%, var(--bg) 60%);
+}
+.gate-card {
+  width: 380px; max-width: 90vw; background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: 14px; padding: 32px 28px; text-align: center;
+}
+.brand { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; }
+.brand-mark { color: var(--accent-strong); font-size: 20px; }
+.brand-name { font-size: 18px; font-weight: 700; letter-spacing: 0.3px; }
+.gate-sub { font-size: 13px; color: var(--muted-2); line-height: 1.6; margin-bottom: 22px; }
+.gate-note { font-size: 11px; color: var(--muted); margin-top: 16px; line-height: 1.6; }
+.pending-icon { font-size: 40px; margin: 10px 0; }
+#pendingGate h2 { font-size: 16px; margin-bottom: 8px; }
+
+#loginForm { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+#loginForm label { font-size: 12px; color: var(--muted-2); display: flex; flex-direction: column; gap: 5px; }
+#loginForm .opt { color: var(--muted); font-weight: 400; }
+#loginForm input {
+  padding: 10px 12px; background: #0d1017; border: 1px solid var(--border); border-radius: 7px;
+  color: var(--text); font-size: 13px; outline: none;
+}
+#loginForm input:focus { border-color: var(--accent); }
+
+/* ══════════════ 버튼 공통 ══════════════ */
+.btn {
+  padding: 9px 14px; border: none; border-radius: 7px; cursor: pointer;
+  font-size: 13px; font-weight: 500; white-space: nowrap; transition: filter 0.15s, background 0.15s;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn-primary { background: var(--btn-primary); color: #ffffff; font-weight: 600; }
+.btn-gray { background: #1c2230; color: var(--muted-2); border: 1px solid var(--border); }
+.btn-ghost { background: transparent; color: var(--muted-2); border: 1px solid var(--border); }
+.btn-small { padding: 6px 10px; font-size: 12px; }
+.btn-full { width: 100%; }
+
+/* ══════════════ 헤더 ══════════════ */
+.header {
+  position: absolute; top: 0; left: 0; right: 0; height: 54px;
+  background: rgba(10,12,18,0.94); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px; padding: 0 16px; z-index: 200;
+  backdrop-filter: blur(8px);
+}
+.header h1 { font-size: 15px; font-weight: 800; letter-spacing: 0.5px; color: var(--text); }
+.brand-pill {
+  font-size: 10px; font-weight: 600; color: var(--muted-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 2px 8px; letter-spacing: 0.5px;
+}
+
+/* 가운데 고정 알약형 단계 탭 (숫자 원 + 라벨) */
+.step-tabs {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 2px; background: #141824; border: 1px solid var(--border);
+  border-radius: 22px; padding: 4px;
+}
+.step-tab {
+  display: flex; align-items: center; gap: 7px;
+  padding: 6px 14px; border-radius: 18px; border: none; background: transparent;
+  color: var(--muted-2); font-size: 12px; cursor: pointer; transition: all 0.15s;
+}
+.step-tab:hover { color: var(--text); }
+.step-tab.active { background: #303950; color: #fff; font-weight: 600; }
+.step-num {
+  width: 17px; height: 17px; border-radius: 50%; background: #222839; color: var(--muted-2);
+  font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+}
+.step-tab.active .step-num { background: #fff; color: #12151d; }
+
+.user-box { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.user-nick { font-size: 12px; color: var(--muted-2); }
+.conn-badge {
+  font-size: 11px; color: var(--muted-2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 5px 10px; display: inline-flex; align-items: center; gap: 6px;
+}
+.conn-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #4ade80; }
+
+/* ══════════════ 검색창 (패널 내부) ══════════════ */
+.search-row { display: flex; gap: 6px; }
+.search-row input {
+  flex: 1; padding: 10px 16px; background: #0d1017; border: 1px solid var(--border);
+  border-radius: 22px; color: var(--text); font-size: 13px; outline: none;
+}
+.search-row .btn { border-radius: 14px; }
+.search-row input::placeholder { color: var(--muted); }
+.search-row input:focus { border-color: var(--accent); }
+
+.mouse-guide {
+  font-size: 11px; color: var(--muted-2); line-height: 2;
+  background: #141824; border: 1px solid var(--border-soft); border-radius: 10px; padding: 8px 12px;
+}
+.mouse-guide b { color: var(--text); font-weight: 600; }
+
+.search-dropdown {
+  position: relative; margin-top: 8px; background: #141824;
+  border: 1px solid var(--border); border-radius: 7px; display: none;
+  max-height: 220px; overflow-y: auto;
+}
+.drop-item { padding: 9px 14px; cursor: pointer; border-bottom: 1px solid var(--border-soft); font-size: 13px; }
+.drop-item:hover { background: var(--accent-soft); }
+.drop-item:last-child { border-bottom: none; }
+.drop-item .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.drop-item-heading { padding: 8px 14px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; color: var(--muted-2); }
+
+/* ══════════════ 지도 ══════════════ */
+#cesiumContainer { position: absolute; top: 0; left: 280px; right: 0; bottom: 0; }
+
+/* 갤러리·AI수정·영상 탭은 사진을 훑어보는 화면이라 뒤에 떠 있는 라이브 3D 지도가 필요 없다 — 그 두 탭에선
+   지도와 지도용 오버레이(툴바/카메라정보/출처표기)를 통째로 숨긴다. */
+.map-hidden #cesiumContainer,
+.map-hidden #mapToolbar,
+.map-hidden #camInfo,
+.map-hidden .osm-credit { display: none; }
+
+/* 건축법규검토 핸드오프 중 카메라가 대지에 도착할 때까지 전국뷰가 그대로 보여 사용자가
+   엉뚱한 곳으로 착각하고 직접 찾아 헤매던 문제 — 도착 확인될 때까지 지도를 덮어 안내한다. */
+.handoff-overlay {
+  position: absolute; top: 0; left: 280px; right: 0; bottom: 0; z-index: 180;
+  background: rgba(12,14,20,0.72); backdrop-filter: blur(2px);
+  display: flex; align-items: center; justify-content: center;
+}
+.handoff-box { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--accent-strong); font-size: 14px; }
+.handoff-spinner {
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 3px solid var(--accent-soft); border-top-color: var(--accent-strong);
+  animation: handoff-spin 0.8s linear infinite;
+}
+@keyframes handoff-spin { to { transform: rotate(360deg); } }
+
+.status-bar {
+  position: absolute; bottom: 14px; left: 294px; background: rgba(12,14,20,0.9); border: 1px solid var(--border);
+  padding: 5px 14px; border-radius: 20px; font-size: 12px; color: var(--muted-2); z-index: 150;
+  backdrop-filter: blur(6px); pointer-events: none;
+}
+
+.layer-buttons { position: absolute; bottom: 14px; left: calc(280px + (100% - 280px) / 2); transform: translateX(-50%); display: flex; gap: 6px; z-index: 150; }
+.osm-credit {
+  position: absolute; bottom: 36px; right: 16px; z-index: 150;
+  font-size: 10px; color: var(--muted); pointer-events: none; text-align: right;
+}
+.osm-credit a { color: var(--muted-2); pointer-events: auto; }
+
+/* PlotEye 하단 우측의 카메라 정보(내려다보는 높이·각도) */
+.cam-info {
+  position: absolute; bottom: 14px; right: 16px; z-index: 150;
+  font-size: 11px; color: var(--muted-2); pointer-events: none;
+  background: rgba(12,14,20,0.75); border-radius: 12px; padding: 3px 10px;
+}
+
+/* ══════════════ 지도 우측 툴바 ══════════════ */
+/* PlotEye처럼 기능별로 분리된 그룹 박스 3개(방위·위치 / 확대·화면 / 측정) */
+.map-toolbar {
+  position: absolute; top: 68px; right: 10px; z-index: 150; width: 56px;
+  display: flex; flex-direction: column; gap: 8px;
+  background: transparent; border: none; padding: 0;
+}
+.tool-group {
+  display: flex; flex-direction: column; gap: 2px;
+  background: rgba(12,14,20,0.9); border: 1px solid #333a4c; border-radius: 10px;
+  padding: 4px; backdrop-filter: blur(6px);
+}
+.tool-btn {
+  width: 100%; height: 44px; border-radius: 6px; border: none; background: transparent;
+  color: var(--muted-2); cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s, color 0.15s; padding: 0;
+}
+/* SVG width/height 속성보다 CSS가 우선 적용되어 아이콘이 2배로 커진다 */
+.tool-btn svg { width: 28px; height: 28px; }
+.tool-btn:hover { background: var(--accent-soft); color: var(--accent-strong); }
+.tool-btn-labeled {
+  flex-direction: column; height: auto; padding: 6px 0 5px; gap: 3px;
+}
+.tool-btn-labeled span { font-size: 10px; line-height: 1; }
+.tool-sep { height: 1px; background: var(--border); margin: 3px 2px; }
+.compass-dial { display: flex; align-items: center; justify-content: center; }
+.compass-needle { transition: transform 0.1s linear; transform-origin: 50% 50%; }
+.layer-btn {
+  padding: 5px 12px; border-radius: 20px; font-size: 12px; cursor: pointer;
+  border: 1px solid var(--border); background: rgba(12,14,20,0.9); color: var(--muted-2);
+  transition: all 0.2s; backdrop-filter: blur(6px);
+}
+.layer-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+
+/* ══════════════ 사이드 패널 ══════════════ */
+.side-panel {
+  position: absolute; top: 0; left: 0; bottom: 0; width: 280px;
+  background: rgba(13,15,22,0.98); border-right: 1px solid var(--border);
+  overflow-y: auto; z-index: 100; display: flex; flex-direction: column;
+  transition: width 0.15s;
+}
+.side-panel::-webkit-scrollbar { width: 4px; }
+.side-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.step-panel.wide { width: 100%; }
+.side-panel.wide-mode { width: 960px; }
+
+.panel-head { padding: 18px 18px 14px; background: linear-gradient(135deg, var(--accent-soft), transparent); border-bottom: 1px solid var(--border); }
+.panel-head h2 { font-size: 14px; font-weight: 700; color: var(--accent-strong); }
+.panel-head p { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+.section { padding: 14px 18px; border-bottom: 1px solid var(--border-soft); }
+.section h3 { font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 10px; }
+
+/* 건물합성의 단계별 레이어 섹션 — 시각적으로 뚜렷하게 구분 */
+.section-layer { border-top: 3px solid var(--border); background: rgba(93,118,178,0.05); }
+.section-layer h3 { color: var(--accent-strong); font-size: 11px; }
+
+.row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 7px; }
+.row:last-child { margin-bottom: 0; }
+.lbl { font-size: 12px; color: var(--muted-2); }
+.val { font-size: 12px; font-weight: 600; color: var(--text); text-align: right; max-width: 180px; }
+.val.big { font-size: 15px; color: var(--accent-strong); }
+.val.em { color: var(--accent-strong); }
+
+.actions { padding: 14px 18px; display: flex; flex-direction: column; gap: 7px; }
+.btn-full.primary { background: var(--btn-primary); color: #ffffff; font-weight: 600; }
+.btn-full.primary:hover { filter: brightness(1.2); }
+.btn-full.primary:disabled { background: #1c2230; color: var(--muted); cursor: not-allowed; }
+.btn-full.secondary { background: #141824; color: var(--muted-2); border: 1px solid var(--border); }
+.btn-full.secondary:hover { background: #1c2230; color: var(--text); }
+.btn-full.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+.btn-full.ghost:hover { color: var(--danger); border-color: rgba(239,68,68,0.4); }
+.btn-full { padding: 11px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; text-align: center; transition: all 0.2s; }
+
+.mini-input { width: 52px; padding: 3px 6px; background: #0d1017; border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 12px; }
+.mini-input.full { width: 100%; padding: 7px 8px; margin-top: 4px; }
+
+.mass-size-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.mass-size-row label { font-size: 11px; color: var(--muted-2); display: block; }
+
+.mass-dpad {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto auto auto; gap: 6px;
+  margin-top: 4px;
+}
+.mass-dpad button { padding: 8px 4px; font-size: 12px; }
+.mass-dpad-center {
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 7px; padding: 4px;
+}
+
+/* ══════════════ 2단계: 뷰·스타일 ══════════════ */
+.chip-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chip-btn {
+  padding: 10px 8px; border-radius: 8px; border: 1px solid var(--border); background: #141824;
+  color: var(--muted-2); font-size: 12px; cursor: pointer; transition: all 0.15s;
+}
+.chip-btn:hover { border-color: var(--accent); color: var(--text); }
+.chip-btn.active { background: #303950; border-color: #3d4763; color: #fff; font-weight: 600; }
+
+.time-slider { width: 100%; accent-color: var(--accent); }
+.time-labels { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; }
+#timeLabel { color: var(--accent-strong); font-weight: 600; }
+
+.select-full { width: 100%; padding: 9px 10px; background: #0d1017; border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 13px; }
+
+/* ══════════════ 3단계: 검토·내보내기 ══════════════ */
+.capture-thumb { width: 100%; border-radius: 8px; margin-top: 10px; border: 1px solid var(--border); }
+.prompt-box { width: 100%; background: #0d1017; border: 1px solid var(--border); border-radius: 7px; color: var(--text); font-size: 12px; line-height: 1.6; padding: 10px; resize: vertical; }
+/* 워크벤치 프롬프트칸 — 가운데 렌더 이미지와 비슷한 높이로 시작한다. */
+.prompt-box-tall { min-height: 300px; }
+.btn-row { display: flex; gap: 8px; margin-top: 10px; }
+.btn-row .btn { flex: 1; }
+.hint { font-size: 11px; color: var(--muted); line-height: 1.6; margin-bottom: 8px; }
+.file-input { width: 100%; font-size: 12px; color: var(--muted-2); }
+
+
+/* 모델·해상도·퀄리티·Advanced가 전부 같은 드롭다운 생김새를 쓴다 — 셋 다 "지금 고른 값 + ▾"
+   버튼이고, 열면 이름+설명이 붙은 항목 목록이 아래로 펼쳐진다. */
+.ai-select-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #0d1017; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 12px; font-weight: 500; font-family: inherit; padding: 9px 12px; cursor: pointer; margin-bottom: 8px; text-align: left; }
+.ai-select-toggle:hover { border-color: var(--accent); }
+.ai-select-toggle.selected { border-color: var(--accent-strong); color: var(--accent-strong); }
+.ai-select-toggle .chev { color: var(--muted-2); font-size: 10px; }
+.ai-select-panel { display: flex; flex-direction: column; gap: 3px; background: #0b0e15; border: 1px solid var(--border); border-radius: 8px; padding: 5px; margin-bottom: 10px; }
+.ai-select-opt { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; background: transparent; border: none; border-radius: 6px; padding: 9px 10px; cursor: pointer; font-family: inherit; }
+.ai-select-opt:hover { background: #141926; }
+.ai-select-opt.selected { background: var(--accent-soft); }
+.ai-select-opt .opt-name { font-size: 12px; font-weight: 600; color: var(--text); }
+.ai-select-opt.selected .opt-name { color: var(--accent-strong); }
+.ai-select-opt .opt-desc { font-size: 10.5px; line-height: 1.5; color: var(--muted); }
+/* 잠긴 유료 항목 — 고를 수는 있지만(서버가 막는다) 잠겼다는 걸 미리 보여준다. */
+.ai-select-opt.locked .opt-name { color: var(--muted); }
+.ai-select-opt.locked .opt-desc { color: var(--warn-text); opacity: 0.75; }
+/* Advanced 켜기/끄기 스위치 — 화면비 선택만 열고 닫는다(해상도·퀄리티는 항상 보임). */
+.ai-toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.ai-switch { width: 34px; height: 18px; flex-shrink: 0; border: none; border-radius: 999px; background: #2a3040; cursor: pointer; padding: 0; position: relative; transition: background 0.18s; }
+.ai-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted-2); transition: transform 0.18s, background 0.18s; }
+.ai-switch.selected { background: var(--btn-primary); }
+.ai-switch.selected::after { transform: translateX(16px); background: #fff; }
+@media (prefers-reduced-motion: reduce) { .ai-switch, .ai-switch::after { transition: none; } }
+.ai-ratio-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.ai-ratio-btn { background: #0d1017; border: 1px solid var(--border); border-radius: 6px; color: var(--muted-2); font-size: 11.5px; font-family: inherit; padding: 9px 4px; cursor: pointer; }
+.ai-ratio-btn.selected { border-color: var(--accent-strong); color: var(--accent-strong); background: var(--accent-soft); }
+.ai-mode-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.ai-mode-btn { flex: 1; background: #0d1017; border: 1px solid var(--border); border-radius: 6px; color: var(--muted-2); font-size: 12px; padding: 8px; cursor: pointer; }
+.ai-mode-btn.selected { border-color: var(--accent-strong); color: var(--accent-strong); background: var(--accent-soft); }
+.ai-count-row { display: flex; gap: 6px; margin-bottom: 10px; }
+.ai-count-btn { flex: 1; background: #0d1017; border: 1px solid var(--border); border-radius: 6px; color: var(--muted-2); font-size: 12px; font-family: inherit; padding: 8px; cursor: pointer; }
+.ai-count-btn.selected { border-color: var(--accent-strong); color: var(--accent-strong); background: var(--accent-soft); }
+.ai-render-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ai-render-grid.single { grid-template-columns: 1fr; }
+.ai-render-grid img { width: 100%; border-radius: 8px; border: 2px solid transparent; cursor: pointer; display: block; }
+.ai-render-grid img.selected { border-color: var(--accent-strong); }
+
+/* ══════════════ AI 렌더 워크벤치 오버레이 ══════════════ */
+.ai-render-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 175; background: #05060a; display: flex; flex-direction: column; }
+.ai-render-top { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+.ai-render-title { font-size: 13px; font-weight: 700; color: var(--accent-strong); letter-spacing: 0.02em; }
+.ai-render-body { flex: 1; display: grid; grid-template-columns: 260px 1fr 336px; gap: 1px; background: var(--border); overflow: auto; }
+.ai-render-pane { background: var(--bg-panel); padding: 16px 16px 20px; overflow-y: auto; }
+.ai-field-label { display: block; font-size: 11px; font-weight: 700; color: var(--muted-2); letter-spacing: 0.04em; margin: 18px 0 8px; }
+.ai-field-label:first-child { margin-top: 0; }
+
+/* 가운데 고정 이미지 + 그 주위를 자유롭게 떠다니는 참조 카드. 카드 위치(left/top)는 JS가
+   인라인으로 넣는다 — 어디로든 끌어다 놓을 수 있어 CSS로는 배치를 못 정한다. */
+.ai-link-zone { position: relative; min-height: 560px; }
+.ai-zone-head { position: absolute; top: 14px; left: 18px; right: 18px; z-index: 5; display: flex; align-items: center; gap: 12px; }
+.ai-zone-tip { flex: 1; min-width: 0; font-size: 11px; color: var(--muted); }
+.ai-ref-add-inline { background: #0d1017; border: 1px dashed var(--border); border-radius: 999px; color: var(--muted-2); font-size: 11px; font-family: inherit; padding: 5px 11px; cursor: pointer; white-space: nowrap; }
+.ai-ref-add-inline:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+/* 카드 레이어는 이미지 위를 덮지만, 카드 자체 말고는 클릭을 통과시켜야 이미지에 영역을 그릴 수 있다. */
+.ai-ref-free { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+/* 참조 카드 — 폭 132px 세로형. 좁게 만드는 핵심은 버튼을 썸네일 위에 얹은 것이다.
+   이름 줄 옆에 두면 가로로 40px 넘게 잡아먹어서 이 폭이 안 나온다. */
+.ai-ref-card {
+  position: absolute; width: 132px; pointer-events: auto; touch-action: none; cursor: grab;
+  display: flex; flex-direction: column; gap: 5px;
+  background: var(--bg-panel); border: 1px solid var(--border-soft); border-radius: 10px; padding: 7px;
+}
+.ai-ref-card:not(.empty) { border-color: var(--tone); }
+.ai-ref-card.dragging { cursor: grabbing; z-index: 4; }
+.ai-ref-thumbwrap { position: relative; width: 100%; }
+/* 썸네일이 카드 폭을 꽉 채운다 — 좁은 카드에서도 그림이 제일 크게 남는 배치. */
+.ai-ref-thumb { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 7px; border: 1.5px solid var(--border-soft); background: #0d1017; background-size: cover; background-position: center; position: relative; cursor: pointer; }
+.ai-ref-thumb.empty { border: 1.5px dashed var(--border); }
+.ai-ref-thumb.empty::after { content: '＋'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 24px; font-weight: 300; }
+.ai-ref-card:not(.empty) .ai-ref-thumb { border-color: var(--tone); }
+
+/* 썸네일 위에 얹은 작은 버튼들(영역 그리기 / 삭제). <label> 바깥이라 눌러도 파일창이 안 열린다. */
+.ai-ref-icons { position: absolute; top: 3px; right: 3px; display: flex; gap: 2px; }
+.ai-ref-draw, .ai-ref-remove {
+  display: flex; align-items: center; justify-content: center; width: 18px; height: 18px;
+  padding: 0; border: none; border-radius: 4px; cursor: pointer;
+  background: rgba(10,12,18,0.72); color: #cfd6e6; font-family: inherit;
+}
+.ai-ref-draw .box { width: 9px; height: 9px; border: 1.5px dashed currentColor; border-radius: 2px; }
+/* 영역이 지정되면 점선 네모가 꽉 찬 네모로 바뀐다 — 글자 없이 상태를 알려주는 표시. */
+.ai-ref-draw.set .box { border-style: solid; background: currentColor; }
+.ai-ref-draw:hover { background: var(--accent-strong); color: #0c0e14; }
+.ai-ref-draw.arming { background: var(--tone); color: #0c0e14; }
+.ai-ref-remove { font-size: 13px; line-height: 1; }
+.ai-ref-remove:hover { background: #e06c6c; color: #fff; }
+/* 서버가 이 사진을 부르는 번호(image N). 파일이 없으면 비어 있어서 아예 안 보인다. */
+.ai-ref-num { position: absolute; top: 3px; left: 3px; min-width: 18px; height: 18px; padding: 0 5px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: rgba(10,12,18,0.72); color: #cfd6e6; font-size: 11px; font-weight: 700; pointer-events: none; }
+.ai-ref-num:empty { display: none; }
+/* Gemini는 마스크를 못 받는다 — 영역 도구를 숨겨서 "되는 척"을 없앤다(데이터는 남김). */
+.ai-render-overlay.ai-cloud-noregion .ai-tool-row,
+.ai-render-overlay.ai-cloud-noregion #aiLayerPanel,
+.ai-render-overlay.ai-cloud-noregion .ai-ref-draw,
+.ai-render-overlay.ai-cloud-noregion #aiRegionHint { display: none !important; }
+
+.ai-ref-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ai-ref-name-row { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.ai-ref-swatch { width: 7px; height: 7px; border-radius: 2px; background: var(--tone); flex-shrink: 0; }
+/* 칸 이름은 전부 바꿀 수 있다 — 평소엔 텍스트처럼, hover/focus에서만 입력칸으로 보인다. */
+.ai-ref-label-input { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; color: var(--text); background: transparent; border: none; border-bottom: 1px dashed transparent; padding: 0 0 1px; font-family: inherit; }
+.ai-ref-card.empty .ai-ref-label-input { color: var(--muted-2); font-weight: 500; }
+.ai-ref-label-input:hover { border-bottom-color: var(--border); }
+.ai-ref-label-input:focus { border-bottom-color: var(--accent-strong); outline: none; }
+/* 이 참조를 어디에 적용할지 직접 쓰는 칸(비워도 됨) — 목록에 없는 "1층 상가", "도로쪽
+   파사드" 같은 것도 쓸 수 있게 자유 입력으로 둔다. */
+.ai-ref-target { width: 100%; min-width: 0; background: #0d1017; border: 1px solid var(--border); border-radius: 5px; color: var(--text); font-size: 10.5px; font-family: inherit; padding: 3px 6px; }
+.ai-ref-target::placeholder { color: var(--muted); }
+.ai-ref-target:hover { border-color: var(--accent); }
+.ai-ref-target:focus { border-color: var(--accent-strong); outline: none; }
+.file-input-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+/* 이미지 위에 그린 영역 — 연결선이 이 안까지 들어온다. 사각형·올가미·매직완드가 전부
+   같은 마스크를 만들기 때문에, 도형별로 다르게 그리지 않고 마스크 캔버스 한 장을 겹친다. */
+.ai-region-layer { position: absolute; inset: 0; pointer-events: none; }
+.ai-region-mask { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.42; filter: drop-shadow(0 0 1px var(--accent-strong)); }
+/* 이미지를 아직 안 붙인 칸의 영역 — 생성에 안 쓰이므로 흐리게 둔다. */
+.ai-region-mask.pending { opacity: 0.16; }
+.ai-region-mask.selected { opacity: 0.6; }
+/* 이름표는 클릭이 된다(선택 / 카드 대기 중이면 연결) — 영역 레이어 자체는 클릭을 통과시키므로 따로 켠다. */
+.ai-region-tag { position: absolute; transform: translateY(-100%); background: var(--tone); color: #0c0e14; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 4px 4px 0 0; white-space: nowrap; pointer-events: auto; cursor: pointer; }
+.ai-region-tag.sel { outline: 2px solid #fff; outline-offset: 1px; }
+.ai-region-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ai-region-preview { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ai-region-preview rect, .ai-region-preview path, .ai-region-preview polyline { stroke-width: 1.5; stroke-dasharray: 4 4; }
+/* 점편집 점/손잡이 — 편집 중에만 보인다. 그리는 중 찍은 점(draw)과 닫힐 첫 점(first)도 같은 모양. */
+/* 점 크기 — 틀이 확대되면 점도 같이 커지므로 --ptk(=min(배율,1.5)/배율)로 나눠, 화면에 보이는
+   크기가 1.5배까지만 커지고 그 뒤로는 고정되게 한다. 기본 크기는 예전의 1/1.5. */
+.ai-edit-pt { position: absolute; --pt: calc(6.67px * var(--ptk, 1)); width: var(--pt); height: var(--pt); margin: calc(var(--pt) / -2) 0 0 calc(var(--pt) / -2); background: #fff; border: calc(1px * var(--ptk, 1)) solid #0c0e14; box-sizing: border-box; pointer-events: none; }
+.ai-edit-pt.curve { background: #5ab0ff; }
+.ai-edit-pt.handle { --pt: calc(5.33px * var(--ptk, 1)); border-radius: 50%; }
+.ai-edit-pt.draw { --pt: calc(5.33px * var(--ptk, 1)); }
+.ai-edit-pt.first { background: #ffe066; box-shadow: 0 0 0 calc(3px * var(--ptk, 1)) rgba(255,224,102,0.35); }
+/* 점편집 중에는 점을 반투명하게 — 확대해서 미세조정할 때 점이 밑그림을 가리면 맞출 수가 없다. */
+.ai-canvas-frame.editing .ai-edit-pt { opacity: 0.5; }
+.ai-canvas-frame.editing .ai-region-hint { display: flex; border-color: #ffd166; color: #ffd166; }
+/* 이미지 칸 크기 조절 손잡이 — 오른쪽 아래 모서리 삼각형 */
+.ai-canvas-resize { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; z-index: 5; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--accent-strong) 50%); opacity: 0.6; pointer-events: auto; }
+.ai-canvas-resize:hover { opacity: 1; }
+
+/* 영역 레이어 패널 — 출력 칸 맨 아래에 붙는다(margin-top:auto). 이미지 위에 떠 있으면 영역을
+   그릴 때 가리므로 오른쪽 칸으로 옮겼다(실측 피드백 2026-08-27). */
+.ai-layer-panel { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; min-height: 0; }
+/* 테두리는 패널이 아니라 머리·목록에 건다 — 패널의 padding-top(위쪽 여백)이 상자 밖에 남아야
+   margin-top:auto로 바닥에 붙이면서도 위 요소와 간격이 생긴다. */
+.ai-layer-panel > * { background: #0d1017; border: 1px solid var(--border); }
+/* 위쪽 손잡이 — 끌면 레이어 칸이 늘고, 그만큼 위 출력 칸이 줄어든다(둘이 같은 세로 공간을 나눠 쓴다). */
+.ai-layer-panel > .ai-layer-grip { background: none; border: none; height: 11px; cursor: ns-resize; display: flex; align-items: center; justify-content: center; flex: none; }
+.ai-layer-grip::before { content: ''; width: 34px; height: 3px; border-radius: 2px; background: var(--border); transition: background 0.15s; }
+.ai-layer-grip:hover::before { background: var(--accent-strong); }
+.ai-layer-panel > .ai-layer-head { border-radius: 10px 10px 0 0; }
+.ai-layer-panel > .ai-layer-list { border-top: none; border-bottom: none; }
+/* 아래 아이콘 줄 — 새 폴더 / 새 레이어 / 휴지통(포토샵 레이어 패널과 같은 자리). */
+.ai-layer-tools { display: flex; align-items: center; justify-content: flex-end; gap: 3px; padding: 4px 7px; border-radius: 0 0 10px 10px; }
+.ai-layer-tools button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 24px; padding: 0; background: none; border: 1px solid transparent; border-radius: 6px; color: var(--muted-2); cursor: pointer; }
+.ai-layer-tools button:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+.ai-layer-tools button:active { background: var(--accent); color: #0c0e14; }
+.ai-layer-tools svg { fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+#aiLayerTrash:hover { background: rgba(224,108,108,0.16); border-color: #e06c6c; color: #ffa8a8; }
+.ai-layer-head { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 11.5px; font-weight: 700; color: var(--muted-2); letter-spacing: 0.04em; cursor: move; user-select: none; }
+.ai-layer-head small { font-weight: 400; margin-left: 4px; }
+.ai-dock-btns { display: flex; gap: 2px; }
+.ai-dock-btns button { width: 20px; height: 18px; padding: 0; background: none; border: none; border-radius: 4px; color: var(--muted); font-size: 11px; font-family: inherit; line-height: 1; cursor: pointer; }
+.ai-dock-btns button:hover { background: var(--accent-soft); color: var(--accent-strong); }
+.collapsed .ai-dock-btns [data-collapse] { transform: rotate(180deg); }
+/* 떼어낸(플로팅) 상태 — 화면 위를 자유롭게 떠다닌다. 조상에 transform이 없어서 position:fixed가 그대로 먹는다. */
+.ai-layer-panel.floating { position: fixed; margin: 0; padding-top: 0; z-index: 200; box-shadow: 0 14px 36px rgba(0,0,0,0.6); }
+.ai-layer-panel.floating > .ai-layer-grip { display: none; }
+/* 접힘 — 머리줄만 남는다 */
+.ai-layer-panel.collapsed > .ai-layer-grip,
+.ai-layer-panel.collapsed > .ai-layer-list,
+.ai-layer-panel.collapsed > .ai-layer-tools { display: none; }
+.ai-layer-panel.collapsed > .ai-layer-head { border-radius: 10px; }
+/* 출력 카드 — 붙어 있을 땐 오른쪽 칸을 채우고, 떼면 336px 창으로 떠다닌다. */
+.ai-output-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ai-output-card.floating { position: fixed; z-index: 200; height: 60vh; padding: 12px 14px 16px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 14px 36px rgba(0,0,0,0.6); overflow: hidden; }
+/* 떠 있는 카드의 오른쪽 아래 모서리 — 끌어서 크기 조절. 붙어 있을 땐 칸이 크기를 정하므로 안 보인다. */
+.ai-dock-resize { display: none; position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--accent-strong) 50%); opacity: 0.55; border-radius: 0 0 11px 0; }
+.floating > .ai-dock-resize { display: block; }
+.floating.collapsed > .ai-dock-resize { display: none; }
+/* 떠 있는 레이어 패널은 카드 높이가 목록 높이를 정한다 — 붙어 있을 때 쓰는 인라인 height를 눌러야 해서 !important. */
+.ai-layer-panel.floating { height: 300px; }
+.ai-layer-panel.floating > .ai-layer-list { height: auto !important; flex: 1 1 auto; min-height: 0; }
+.ai-output-card.collapsed > :not(.ai-output-head) { display: none; }
+.ai-output-card.collapsed { flex: none; }
+.ai-output-card.floating.collapsed { height: auto; }
+.ai-output-head { cursor: move; user-select: none; }
+.ai-output-head h3 .ai-output-count { font-weight: 400; margin-left: 6px; }
+/* 떠 있는 카드를 오른쪽 칸 위로 끌고 오면 칸이 밝게 — 여기 놓으면 붙는다는 표시 */
+.ai-output-pane.dock-target { box-shadow: inset 0 0 0 2px var(--accent-strong); background: rgba(93,118,178,0.10); }
+/* 카드를 둘 다 떼면 오른쪽 칸을 통째로 접는다 — 그 자리가 렌더 이미지가 놓인 가운데 배경으로 넘어간다. */
+.ai-render-body.output-empty { grid-template-columns: 260px 1fr; }
+.ai-render-body.output-empty > .ai-output-pane { display: none; }
+/* 단, 카드를 끄는 동안엔 붙일 자리를 다시 띄워준다 — 안 그러면 떼고 나서 붙일 곳이 없다. */
+.ai-render-body.output-empty.docking { grid-template-columns: 260px 1fr 160px; }
+.ai-render-body.output-empty.docking > .ai-output-pane { display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(93,118,178,0.10); }
+.ai-render-body.output-empty.docking > .ai-output-pane::after {
+  content: '여기에 놓으면\A 다시 붙습니다'; white-space: pre-line; text-align: center;
+  font-size: 11.5px; font-weight: 600; color: var(--accent-strong);
+  border: 2px dashed var(--accent); border-radius: 12px; padding: 18px 10px; width: 100%;
+}
+/* 딱 5줄 높이로 고정 — 비어 있어도 자리를 미리 잡아두고, 6개째부터 안에서 스크롤된다.
+   줄 높이는 .ai-layer-row에 강제로 박아두므로 폴더 줄이 섞여도 5줄 계산이 안 틀어진다. */
+.ai-layer-list { --ai-layer-row-h: 32px; height: calc(var(--ai-layer-row-h) * 5); overflow-y: auto; overscroll-behavior: contain; }
+.ai-layer-list::-webkit-scrollbar { width: 8px; }
+.ai-layer-list::-webkit-scrollbar-thumb { background: #3b4459; border-radius: 4px; }
+.ai-layer-list::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+.ai-layer-empty { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 14px; font-size: 11px; color: var(--muted); line-height: 1.6; }
+.ai-layer-row { display: flex; align-items: center; gap: 8px; height: var(--ai-layer-row-h, 32px); box-sizing: border-box; padding: 0 12px; border-bottom: 1px solid var(--border-soft); cursor: pointer; user-select: none; font-size: 12px; }
+/* 폴더 줄 + 그 안에 든 레이어(들여쓰기) */
+.ai-layer-row.folder { background: rgba(255,255,255,0.035); }
+.ai-layer-row.folder .ai-layer-name { font-weight: 700; }
+.ai-layer-row.in-folder { padding-left: 30px; }
+/* 폴더에서 내려온 잠금·숨김은 그 줄에서 직접 못 푸니 흐리게 — 눌러도 안 풀리는 이유를 보여준다. */
+.ai-layer-row.by-folder .ai-layer-ic[data-act="lock"], .ai-layer-row.by-folder .ai-layer-ic[data-act="eye"] { opacity: 0.45; }
+.ai-layer-twist { width: 11px; text-align: center; color: var(--muted); font-size: 10px; flex: none; }
+.ai-layer-twist:hover { color: var(--text); }
+.ai-layer-fico { display: inline-flex; color: var(--muted-2); flex: none; }
+.ai-layer-fico svg { fill: none; stroke: currentColor; stroke-width: 1.15; stroke-linejoin: round; }
+.ai-layer-row:hover { background: rgba(93,118,178,0.08); }
+.ai-layer-row.sel { background: var(--accent-soft); }
+.ai-layer-row.locked { opacity: 0.6; }
+.ai-layer-row.hidden .ai-layer-name { text-decoration: line-through; color: var(--muted); }
+.ai-layer-color { width: 16px; height: 16px; padding: 0; border: 1px solid rgba(255,255,255,0.25); border-radius: 3px; background: none; cursor: pointer; flex: none; }
+.ai-layer-color::-webkit-color-swatch-wrapper { padding: 0; }
+.ai-layer-color::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.ai-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.ai-layer-name small { color: var(--muted); font-weight: 400; margin-left: 4px; }
+.ai-layer-chips { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.ai-layer-chips .chip { font-size: 10px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--c); color: var(--c); white-space: nowrap; }
+.ai-layer-chips .chip:hover { background: var(--c); color: #0c0e14; }
+.ai-layer-chips .chip.add { color: var(--muted); border: 1px dashed var(--border); }
+.ai-layer-chips .chip.add:hover { color: var(--accent-strong); border-color: var(--accent); background: none; }
+.ai-layer-ic { width: 16px; text-align: center; font-size: 12px; color: var(--muted); flex: none; }
+.ai-layer-ic:hover { color: var(--text); }
+
+/* 우클릭 메뉴(영역/레이어 공용) — 오른쪽으로 펼쳐지는 하위 메뉴 포함 */
+.ai-ctx-menu { position: fixed; z-index: 9999; min-width: 160px; background: #fff; color: #1a1a1a; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); font-size: 12.5px; padding: 4px 0; }
+.ai-ctx-menu .item { position: relative; padding: 7px 14px; cursor: pointer; white-space: nowrap; }
+.ai-ctx-menu .item:hover { background: #e8f0ff; }
+.ai-ctx-menu .item.dim { color: #aaa; cursor: default; }
+.ai-ctx-menu .item.dim:hover { background: none; }
+.ai-ctx-menu .item.has-sub { padding-right: 26px; }
+.ai-ctx-menu .item.has-sub::after { content: '▸'; position: absolute; right: 10px; color: #888; }
+.ai-ctx-menu .sub { display: none; position: absolute; left: 100%; top: -4px; min-width: 190px; background: #fff; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.5); padding: 4px 0; }
+.ai-ctx-menu .item.has-sub:hover > .sub { display: block; }
+.ai-ctx-menu hr { border: 0; border-top: 1px solid #ddd; margin: 4px 0; }
+
+/* 영역 선택 도구 */
+/* 도구줄은 이미지 칸 아래쪽에 떠 있는 바 — 이미지를 확대·이동해도 같은 자리에 남는다(실측 피드백 2026-08-26). */
+.ai-tool-row { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 4; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; padding: 6px 8px; border-radius: 10px; background: rgba(12,14,20,0.82); backdrop-filter: blur(6px); border: 1px solid var(--border-soft); }
+.ai-tool-btn { display: inline-flex; align-items: center; gap: 5px; background: #0d1017; border: 1px solid var(--border); border-radius: 999px; color: var(--muted-2); font-size: 11px; font-family: inherit; padding: 5px 11px; cursor: pointer; }
+.ai-tool-btn:hover { border-color: var(--accent); color: var(--accent-strong); }
+.ai-tool-btn.selected { border-color: var(--accent-strong); color: var(--accent-strong); background: var(--accent-soft); font-weight: 600; }
+.ai-tool-btn .ico-rect { width: 9px; height: 9px; border: 1.5px solid currentColor; border-radius: 2px; }
+.ai-tool-btn .ico-lasso { width: 10px; height: 10px; border: 1.5px dashed currentColor; border-radius: 50% 50% 50% 20%; }
+/* 매직완드가 "비슷한 색"으로 볼 범위 — 항상 보인다(도구 바꿀 때 사라지면 헷갈린다는 피드백). */
+.ai-wand-tol { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); }
+/* 올가미 종류 드롭다운 — 버튼 위로 펼쳐진다(아래엔 상태 배지가 있어 가린다). */
+.ai-lasso-wrap { position: relative; display: inline-flex; }
+.ai-lasso-menu { position: absolute; bottom: calc(100% + 6px); left: 0; display: flex; flex-direction: column; min-width: 118px; background: #0d1017; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; z-index: 6; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.ai-lasso-menu button { background: none; border: none; color: var(--muted-2); font-size: 11px; font-family: inherit; padding: 7px 12px; text-align: left; cursor: pointer; white-space: nowrap; }
+.ai-lasso-menu button:hover { background: var(--accent-soft); color: var(--accent-strong); }
+/* 확대/축소 컨트롤 — 도구 줄 오른쪽 끝. */
+.ai-zoom-ctl { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.ai-zoom-ctl .ai-tool-btn { padding: 4px 9px; }
+.ai-zoom-ctl #aiZoomLabel { font-family: ui-monospace, monospace; font-size: 10.5px; color: var(--muted); min-width: 36px; text-align: center; }
+.ai-wand-tol input { width: 84px; accent-color: var(--accent-strong); }
+.ai-wand-tol span { font-family: ui-monospace, monospace; color: var(--accent-strong); min-width: 18px; }
+/* 안내 문구는 작은 칩으로 위에만 띄운다 — 매직완드는 계속 켜져 있어서 화면 전체를 덮으면
+   방금 잡은 영역이 안 보인다. */
+.ai-region-hint { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: none; background: rgba(8,10,16,0.86); border: 1px solid var(--accent); color: var(--accent-strong); font-size: 11px; font-weight: 600; padding: 4px 11px; border-radius: 999px; white-space: nowrap; pointer-events: none; }
+.ai-canvas-frame.armed { cursor: crosshair; }
+.ai-canvas-viewport:has(.ai-canvas-frame.armed) { border-color: var(--accent-strong); }
+.ai-canvas-frame.armed .ai-region-hint { display: flex; }
+/* 스페이스를 누르고 있는 동안은 그리기가 아니라 화면 이동 — .armed의 crosshair보다 뒤에 둬서 이긴다. */
+.ai-canvas-frame.spacepan, .ai-canvas-frame.armed.spacepan { cursor: grab; }
+.ai-canvas-frame.spacepan:active { cursor: grabbing; }
+
+/* z-index 3 = 이미지 칸(2) 위 — 영역에 꽂히는 핀이 이미지 뒤에 가려지지 않게. 카드는 DOM상 뒤에 있어 그 위에 온다. */
+.ai-connector-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.ai-connector-svg path { fill: none; stroke: var(--line, #3a4258); stroke-width: 1.5; transition: stroke 0.2s, stroke-width 0.2s; }
+.ai-connector-svg path.active { stroke: var(--accent-strong); stroke-width: 1.75; opacity: 0.85; stroke-dasharray: none; }
+.ai-connector-svg path.flow { stroke-dasharray: 4 7; animation: ai-dash-flow 2.4s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ai-connector-svg path.flow { animation: none; } }
+@keyframes ai-dash-flow { to { stroke-dashoffset: -33; } }
+.ai-conn-origin { fill: var(--bg-panel); stroke: var(--line, #3a4258); stroke-width: 1.5; transition: fill 0.2s, stroke 0.2s; }
+.ai-conn-origin.active { stroke: var(--accent-strong); fill: var(--accent-strong); }
+.ai-conn-merge-glow { fill: var(--accent-strong); opacity: 0; filter: blur(3px); transition: opacity 0.3s; }
+.ai-conn-merge-glow.active { opacity: 0.45; animation: ai-merge-pulse 1.6s ease-in-out infinite; }
+@keyframes ai-merge-pulse { 0%, 100% { r: 5; opacity: 0.3; } 50% { r: 10; opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .ai-conn-merge-glow.active { animation: none; opacity: 0.4; } }
+.ai-conn-merge { fill: var(--accent-strong); }
+/* 영역에 걸린 선 vs 이미지 전체에 걸린 선 — 굵기와 진하기로 구분한다. */
+.ai-connector-svg path.to-region { stroke-width: 2.4; opacity: 1; }
+.ai-connector-svg path:not(.to-region) { opacity: 0.5; }
+.ai-conn-merge.to-region { stroke: #0c0e14; stroke-width: 2; }
+
+/* 가운데에 고정된 기본 이미지. 참조 카드가 이 위를 자유롭게 지나다녀야 해서 이 레이어
+   자체는 클릭을 통과시키고(pointer-events:none), 영역을 그릴 프레임만 다시 켠다. */
+.ai-canvas-pane { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 56px 10px 22px; z-index: 2; background: transparent; overflow: visible; pointer-events: none; }
+/* 도구 버튼 줄(.ai-tool-row)도 반드시 포함 — 빠져 있으면 실제 마우스 클릭이 버튼을 통과해서
+   올가미·자동을 아예 누를 수 없다(사각형은 기본 선택이라 티가 안 났던 실측 버그, 2026-08-26). */
+.ai-canvas-frame, .ai-canvas-status, .ai-tool-row, .ai-base-swap { pointer-events: auto; }
+.ai-base-swap { display: flex; justify-content: center; }
+/* 배지는 이미지 아래에 둔다 — 위쪽에 두면 상단 탭 메뉴에 가려서 테두리만 삐죽 나온다. */
+.ai-canvas-status { background: rgba(93,118,178,0.22); border: 1px solid var(--accent); color: var(--accent-strong); font-size: 11px; font-weight: 700; padding: 5px 14px; border-radius: 999px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ai-canvas-status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-strong); }
+.ai-canvas-source { font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.5; }
+/* 552px = 예전 460px의 1.2배 — 영역을 그리기엔 너무 작다는 실측 피드백. 휠/버튼 확대는
+   JS가 transform(scale+translate)으로 걸므로 transform-origin을 가운데로 고정해 둔다. */
+/* viewport = 고정된 칸(1.2배 크기). 확대·이동은 그 안의 frame만 transform 하고, 칸 밖으로 나간 부분은 잘린다. */
+.ai-canvas-viewport { width: 100%; max-width: 662px; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-soft); background: #10131c; pointer-events: auto; }
+.ai-canvas-frame { width: 100%; height: 100%; position: relative; touch-action: none; transform-origin: center center; }
+.ai-canvas-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+.ai-output-pane { display: flex; flex-direction: column; }
+.ai-output-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.ai-output-head h3 { margin: 0; font-size: 13px; font-weight: 700; color: var(--text); }
+.ai-output-count { font-size: 11px; color: var(--muted); }
+/* min-height:0 — 이게 없으면 flex 항목이 내용 높이 밑으로 안 줄어들어서, 레이어 칸을 키울 때 출력 칸이 안 줄고 넘친다. */
+.ai-empty-output { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); text-align: center; padding: 30px 10px; border: 1px dashed var(--border); border-radius: 12px; margin-top: 12px; }
+.ai-empty-ico { font-size: 26px; opacity: 0.55; }
+.ai-empty-ttl { font-size: 12.5px; color: var(--muted-2); font-weight: 600; }
+.ai-empty-sub { font-size: 11px; line-height: 1.6; max-width: 190px; }
+
+.compare-wrap { margin-top: 12px; }
+/* 검토·내보내기의 렌더 미리보기를 최대한 키운다 — 이미지 박스만 section 좌우 패딩(18px)을
+   상쇄해서 사이드바 폭 끝까지 채운다. 아래 버튼은 다른 버튼들과 줄맞춤이 흐트러지지 않도록
+   원래 여백을 유지한다. */
+.compare-wrap .compare-inner { margin: 0 -18px; width: auto; border-radius: 0; }
+.compare-inner { position: relative; width: 100%; aspect-ratio: 16/10; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+.compare-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.compare-before-wrap { position: absolute; inset: 0; width: 100%; overflow: hidden; clip-path: inset(0 50% 0 0); }
+.compare-before-wrap .compare-img { width: 100%; max-width: none; }
+.compare-handle { position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; background: var(--accent); cursor: ew-resize; transform: translateX(-50%); }
+.compare-handle::after { content: '↔'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 26px; height: 26px; background: var(--accent); color: #ffffff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+
+/* Before/After 큰 화면 비교 — 지도 위에 덮어서 사이드바의 작은 위젯과 같은 이미지를 크게 보여준다. */
+.main-compare-overlay { position: absolute; top: 0; left: 280px; right: 0; bottom: 0; z-index: 175; background: #05060a; }
+.main-compare-overlay .compare-inner-main { position: absolute; inset: 0; width: auto; aspect-ratio: unset; border-radius: 0; border: none; }
+.main-compare-close { position: absolute; top: 16px; right: 16px; z-index: 2; background: rgba(12,14,20,0.85); color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 8px 14px; font-size: 12px; cursor: pointer; }
+
+/* 갤러리 이미지 더블클릭 라이트박스 — <dialog>가 배경 딤/중앙정렬/Esc닫기를 기본 제공한다 */
+/* 전역 리셋(* { margin:0 })이 dialog:modal의 기본 margin:auto 가운데정렬을 덮어써서 명시적으로 되살린다. */
+.img-lightbox { border: none; padding: 0; background: transparent; max-width: 92vw; max-height: 92vh; margin: auto; }
+.img-lightbox::backdrop { background: rgba(5,6,10,0.86); backdrop-filter: blur(2px); }
+.img-lightbox img { display: block; max-width: 92vw; max-height: 92vh; object-fit: contain; border-radius: 10px; }
+.seed-preview img { max-height: 78vh; }
+.seed-preview-bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; background: #141824; border: 1px solid var(--border); border-radius: 8px; }
+.seed-preview-bar span { flex: 1; font-size: 12px; color: var(--muted-2); }
+.lightbox-close { position: fixed; top: 20px; right: 24px; }
+.gallery-card img { cursor: zoom-in; }
+
+/* ══════════════ 4단계: 갤러리 ══════════════ */
+.gallery-tabs { display: flex; gap: 4px; padding: 12px 18px 0; }
+.gallery-tab { padding: 8px 12px; border-radius: 7px 7px 0 0; border: 1px solid var(--border); border-bottom: none; background: #141824; color: var(--muted-2); font-size: 12px; cursor: pointer; }
+.gallery-tab.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.gallery-view { padding: 16px 18px; flex: 1; overflow-y: auto; }
+
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.gallery-card { background: #141824; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.ai-edit-card { cursor: pointer; transition: border-color .15s; }
+.ai-edit-card:hover { border-color: var(--accent-strong); }
+.gallery-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; }
+.gallery-card .card-body { padding: 8px 10px; }
+.gallery-card .card-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.gallery-card .card-meta { font-size: 10px; color: var(--muted); }
+.gallery-card .card-actions { display: flex; gap: 6px; padding: 0 10px 10px; }
+.gallery-card .card-actions button { flex: 1; padding: 5px; font-size: 11px; border-radius: 5px; border: 1px solid var(--border); background: #1c2230; color: var(--muted-2); cursor: pointer; }
+.gallery-card .card-actions button.pub-on { background: var(--accent-soft); color: var(--accent-strong); border-color: var(--accent); }
+.gallery-empty { text-align: center; color: var(--muted); padding: 40px 0; font-size: 13px; }
+
+.rating-row { display: flex; gap: 8px; margin-bottom: 14px; }
+.star { font-size: 26px; background: none; border: none; color: var(--border); cursor: pointer; transition: color 0.15s; }
+.star.on { color: #fbbf24; }
+
+/* ══════════════ CORS/오류 배너 ══════════════ */
+.error-banner {
+  position: absolute; top: 54px; left: 280px; right: 0; z-index: 9999; background: #3a1414;
+  border-bottom: 1px solid rgba(239,68,68,0.4); padding: 9px 16px; font-size: 12px; color: #fca5a5;
+  display: none; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+
+/* 주변 다듬기 체크박스 — 체크박스+제목이 윗줄, 설명은 아랫줄. 옆으로 감기면 글이 읽기 나쁘다. */
+.ai-checkbox-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 12px; cursor: pointer; }
+.ai-check-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text); }
+.ai-check-head input { flex: none; accent-color: var(--accent-strong); }
+.ai-check-note { font-size: 11px; color: var(--muted); line-height: 1.55; padding-left: 20px; }
+
+/* ══════════════ 6단계: 영상(내 영상 다시 만들기) ══════════════ */
+/* 영상을 크게 보려고(2026-09-14 그멩님 요청) 이 탭만 패널을 화면 전체 폭으로 편다 — 지도는 map-hidden으로 이미 숨는다.
+   헤더(54px) 밑에서 시작해야 제목·안내가 안 가리고, 지도용 안내 알약(#statusBar, z-index 150)보다 위라야 영상을 안 덮는다. */
+.side-panel.full-mode { width: 100%; top: 54px; z-index: 160; }
+.vr-work { padding: 16px 18px 24px; }
+/* 3fr/minmax(360px,2fr)이면 360px 바닥값 때문에 오히려 장면 칸이 영상 칸보다 커졌다(1280px 실측) —
+   "영상을 크게"(2026-09-14 그멩님 요청) 취지와 반대라 오른쪽 바닥값을 낮춰 영상이 확실히 더 크게 잡히게 한다. */
+.vr-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+.vr-player { display: block; width: 100%; max-height: 64vh; border-radius: 10px; background: #000; }
+.vr-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+.vr-opt { display: flex; gap: 6px; align-items: center; margin-right: 12px; }
+.vr-opt .hint { margin: 0 2px 0 0; }
+.vr-opt .ai-count-btn { flex: none; min-width: 56px; }
+.vr-check { display: flex; align-items: center; gap: 6px; margin-top: 10px; cursor: pointer; }
+/* 장면은 한 줄에 하나 — 썸네일 + 그 편의 카메라 동선 칸, 줄 사이에 연결(🔗/✂) 표시(2026-09-15 "연결이 중요, 강조") */
+.vr-scenes { display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow-y: auto; padding-right: 2px; }
+.vr-scene-row { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.vr-motion { min-height: 68px; font-size: 11px; line-height: 1.45; padding: 6px 8px; }
+.vr-link { display: block; width: 100%; text-align: left; font-size: 11px; line-height: 1.4; padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(90, 200, 140, 0.5); background: rgba(90, 200, 140, 0.12); color: #9fe6bd; cursor: pointer; }
+.vr-link.cut { border-color: rgba(217, 164, 65, 0.6); background: rgba(217, 164, 65, 0.12); color: #e8c27a; }
+.vr-link.off { border-color: rgba(240, 90, 90, 0.55); background: rgba(240, 90, 90, 0.10); color: #f2a0a0; cursor: default; }
+.vr-link.end { border-color: var(--border); background: transparent; color: var(--muted); cursor: default; }
+.vr-warn { margin-top: 10px; padding: 8px 10px; border: 1px solid rgba(240, 90, 90, 0.55); background: rgba(240, 90, 90, 0.10); color: #f2a0a0; border-radius: 8px; font-size: 12px; line-height: 1.55; }
+.vr-refs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.vr-ref { flex: 1 1 240px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.vr-ref img { display: block; width: 100%; max-height: 180px; object-fit: contain; margin-top: 6px; background: #000; border-radius: 6px; }
+.vr-ref img[hidden] { display: none; } /* 위 display:block이 hidden 속성을 이기지 않게 */
+.vr-preview { margin-top: 10px; font-size: 11px; color: var(--muted); }
+.vr-preview summary { cursor: pointer; }
+.vr-preview pre { white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; margin-top: 6px; padding: 8px; background: #0d1017; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 10.5px; line-height: 1.5; }
+.vr-scene { position: relative; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #0d1017; }
+.vr-scene.manual { border-color: #d9a441; }
+.vr-scene img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; } /* 세로 영상 장면도 잘리지 않게 */
+.vr-num { position: absolute; left: 6px; top: 5px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent-strong); color: #0c0e14; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.vr-scene.manual .vr-num { background: #d9a441; }
+.vr-time { position: absolute; left: 6px; bottom: 5px; font-size: 10px; background: rgba(0,0,0,0.6); color: #eee; padding: 1px 6px; border-radius: 4px; }
+.vr-del { position: absolute; right: 5px; top: 4px; width: 18px; height: 18px; border: 0; border-radius: 4px; background: rgba(0,0,0,0.6); color: #eee; font-size: 11px; cursor: pointer; }
+.vr-clips a { color: var(--accent-strong); }
+.vr-result { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.vr-result h3 { font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 8px; }
+.vr-result .vr-player { max-height: 72vh; }
+.vr-download { display: inline-block; width: auto; margin-top: 8px; padding: 10px 18px; text-decoration: none; }
+/* 탭이 6개가 되며 가운데 탭 묶음(absolute)이 오른쪽 사용자 영역을 덮는 폭이 늘었다(2026-09-14 실측: 1440px에서 44px) —
+   좁은 화면에선 장식용 "3D 지도 연결됨" 배지를 숨기고 탭 여백을 조금 줄인다. */
+@media (max-width: 1535px) { .conn-badge { display: none; } .step-tab { padding: 6px 11px; } }

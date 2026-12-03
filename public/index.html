@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MassCraft — 대지에서 렌더링 프롬프트까지</title>
+<script src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=YOUR_VWORLD_API_KEY"></script>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<!-- ══════════════ 로그인 게이트 ══════════════ -->
+<div id="authGate" class="gate">
+  <div class="gate-card">
+    <div class="brand">
+      <span class="brand-mark">◆</span>
+      <span class="brand-name">MassCraft</span>
+    </div>
+    <p class="gate-sub">대지를 선택하고, 매스를 올리고, AI 렌더링 프롬프트를 만드세요.</p>
+    <form id="loginForm">
+      <label>이메일<input type="email" id="loginEmail" name="email" autocomplete="email" required placeholder="you@example.com"></label>
+      <label>닉네임<input type="text" id="loginNickname" name="nickname" autocomplete="name" required placeholder="화면에 표시될 이름"></label>
+      <label>비밀번호<input type="password" id="loginPassword" name="password" autocomplete="current-password" required minlength="4" placeholder="처음이면 지금 정하는 비밀번호(4자 이상)"></label>
+      <label>이용 목적 <span class="opt">(선택)</span><input type="text" id="loginPurpose" placeholder="예: 신축 프로젝트 초기 매싱 검토"></label>
+      <button type="submit" class="btn btn-primary btn-full">시작하기</button>
+    </form>
+    <p class="gate-note">베타 서비스 — 신규 계정은 관리자 승인 후 이용할 수 있습니다.</p>
+  </div>
+</div>
+
+<!-- ══════════════ 승인 대기 게이트 ══════════════ -->
+<div id="pendingGate" class="gate" style="display:none">
+  <div class="gate-card">
+    <div class="brand"><span class="brand-mark">◆</span><span class="brand-name">MassCraft</span></div>
+    <div class="pending-icon">⏳</div>
+    <h2>승인 대기 중입니다</h2>
+    <p class="gate-sub">관리자 승인 후 모든 기능을 이용하실 수 있습니다.</p>
+    <button id="pendingLogoutBtn" class="btn btn-ghost btn-full">로그아웃</button>
+  </div>
+</div>
+
+<!-- ══════════════ 메인 앱 셸 ══════════════ -->
+<div id="appShell" style="display:none">
+
+  <div class="header">
+    <span class="brand-mark">◆</span>
+    <h1>MASSCRAFT</h1>
+    <span class="brand-pill">LOCAL</span>
+
+    <nav class="step-tabs" id="stepTabs">
+      <button class="step-tab active" data-step="1"><span class="step-num">1</span>대지·매스</button>
+      <button class="step-tab" data-step="2"><span class="step-num">2</span>뷰·스타일</button>
+      <button class="step-tab" data-step="3"><span class="step-num">3</span>검토·내보내기</button>
+      <!-- 보이는 순서·숫자만 바꿈(12-03). 안쪽 번호 data-step·panelStep4~5는 그대로: 4=갤러리, 5=AI 수정 -->
+      <button class="step-tab" data-step="5"><span class="step-num">4</span>AI 수정</button>
+      <button class="step-tab" data-step="4"><span class="step-num">5</span>갤러리</button>
+    </nav>
+
+    <div class="user-box">
+      <span class="conn-badge">3D 지도 연결됨</span>
+      <a id="adminLink" href="admin.html" class="btn btn-gray btn-small" style="display:none">관리자</a>
+      <span id="userNickname" class="user-nick"></span>
+      <button id="logoutBtn" class="btn btn-gray btn-small">로그아웃</button>
+    </div>
+  </div>
+
+  <!-- 지도 -->
+  <div id="cesiumContainer"></div>
+  <div id="handoffOverlay" class="handoff-overlay" style="display:none">
+    <div class="handoff-box">
+      <div class="handoff-spinner"></div>
+      <div id="handoffOverlayText">이동 중…</div>
+    </div>
+  </div>
+
+  <!-- Before/After 큰 화면 비교 — AI 렌더 생성/업로드로 비교 이미지가 생기면 지도 위에 크게 띄운다.
+       왼쪽 사이드바의 작은 compareWrap 위젯과 별개로, 같은 이미지를 더 크게 보여주기만 한다. -->
+  <div id="mainCompareOverlay" class="main-compare-overlay" style="display:none">
+    <button class="main-compare-close" onclick="MC.export.closeMainCompare()">✕ 지도로 돌아가기</button>
+    <div class="compare-inner compare-inner-main">
+      <img id="mainCompareAfter" class="compare-img">
+      <div class="compare-before-wrap" id="mainCompareBeforeWrap">
+        <img id="mainCompareBefore" class="compare-img">
+      </div>
+      <div class="compare-handle" id="mainCompareHandle"></div>
+    </div>
+  </div>
+
+  <!-- 갤러리 이미지 더블클릭 시 원본 크기로 보는 라이트박스. 배경 클릭·Esc·닫기 버튼으로 닫힌다
+       (네이티브 <dialog>라 배경 딤·Esc 닫기가 공짜로 딸려온다). -->
+  <dialog id="imgLightbox" class="img-lightbox">
+    <button class="main-compare-close lightbox-close" onclick="document.getElementById('imgLightbox').close()">✕ 닫기</button>
+    <img id="imgLightboxImg" alt="">
+    <!-- 영상 결과를 크게 볼 때는 이미지 대신 이 태그를 켠다(같은 라이트박스 껍데기 재사용). -->
+    <video id="imgLightboxVideo" controls playsinline style="display:none;max-width:92vw;max-height:92vh;border-radius:10px;background:#000"></video>
+  </dialog>
+
+  <!-- 생성 직전 확인창 — 여기 보이는 그림이 서버로 실제 가는 밑그림이고, 재질이 칠해진 범위가
+       그대로 "다시 그릴 영역"이다(채색과 마스크는 같은 영역에서 오려낸다). 안 칠해진 곳은
+       결과에도 원본 그대로 남는다 — 이 한 장을 안 봐서 2026-08-28 오진이 났다. -->
+  <dialog id="seedPreview" class="img-lightbox seed-preview">
+    <img id="seedPreviewImg" alt="서버로 보낼 밑그림">
+    <form method="dialog" class="seed-preview-bar">
+      <span>재질이 칠해진 범위 = 실제로 다시 그릴 영역입니다. 캡·기단부가 빠졌으면 취소하고 영역을 다시 지정하세요.
+        <br><b id="seedPreviewNote"></b></span>
+      <button class="btn btn-gray" value="">취소</button>
+      <button class="btn btn-primary" value="go">이대로 생성</button>
+    </form>
+  </dialog>
+
+  <!-- AI 렌더 워크벤치 — 참조 이미지를 역할별로 연결해서 프로바이더(로컬/OpenAI/Gemini)로 생성한다.
+       사이드바 폭(280px)엔 이 레이아웃이 안 들어가서 mainCompareOverlay와 같은 전체화면 오버레이 패턴을 재사용한다. -->
+  <div id="aiRenderOverlay" class="ai-render-overlay" style="display:none">
+    <div class="ai-render-top">
+      <span class="ai-render-title">AI 렌더 워크벤치</span>
+      <button class="main-compare-close" style="position:static" onclick="MC.export.closeAiRenderOverlay()">✕ 지도로 돌아가기</button>
+    </div>
+    <div class="ai-render-body">
+      <div class="ai-render-pane ai-settings-pane">
+        <label class="ai-field-label" style="margin-top:0">Prompt</label>
+        <textarea id="aiOverlayPrompt" class="prompt-box prompt-box-tall" placeholder="이 에셋을 어떻게 편집하고 싶은지 설명해주세요&#10;&#10;비워두면 연결한 참조 이미지만 보고 생성합니다."></textarea>
+
+        <label class="ai-field-label">Model</label>
+        <button type="button" class="ai-select-toggle" id="aiModelToggle" onclick="MC.export.toggleAiModelPanel()">
+          <span id="aiModelToggleLabel">로컬(무료)</span><span class="chev">▾</span>
+        </button>
+        <div class="ai-select-panel" id="aiProviderRow" style="display:none">
+          <button type="button" class="ai-select-opt selected" data-provider="local" onclick="MC.export.setAiProvider('local')">
+            <span class="opt-name">로컬(무료)</span>
+            <span class="opt-desc">내 컴퓨터의 ComfyUI로 생성합니다. 무료·무제한, 참조 이미지 6장까지.</span>
+          </button>
+        </div>
+
+        <label class="ai-field-label">Images</label>
+        <div class="ai-count-row">
+          <button type="button" class="ai-count-btn selected" data-count="1" onclick="MC.export.setAiCount(1)">1</button>
+          <button type="button" class="ai-count-btn" data-count="2" onclick="MC.export.setAiCount(2)">2</button>
+          <button type="button" class="ai-count-btn" data-count="4" onclick="MC.export.setAiCount(4)">4</button>
+        </div>
+
+        <div class="ai-toggle-row">
+          <label class="ai-field-label" style="margin:0">Advanced</label>
+          <button type="button" class="ai-switch" id="aiAdvancedToggle" onclick="MC.export.toggleAiAdvanced()" aria-label="화면비 직접 선택"></button>
+        </div>
+        <div id="aiRatioRow" style="display:none">
+          <button type="button" class="ai-select-toggle" id="aiRatioToggle" onclick="MC.export.toggleAiRatioPanel()">
+            <span id="aiRatioToggleLabel">Auto</span><span class="chev">▾</span>
+          </button>
+          <div class="ai-ratio-grid" id="aiRatioGrid" style="display:none">
+            <button type="button" class="ai-ratio-btn selected" data-ratio="auto" onclick="MC.export.setAiAspectRatio('auto')">Auto</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="1:1" onclick="MC.export.setAiAspectRatio('1:1')">1:1</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="3:4" onclick="MC.export.setAiAspectRatio('3:4')">3:4</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="4:3" onclick="MC.export.setAiAspectRatio('4:3')">4:3</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="2:3" onclick="MC.export.setAiAspectRatio('2:3')">2:3</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="3:2" onclick="MC.export.setAiAspectRatio('3:2')">3:2</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="9:16" onclick="MC.export.setAiAspectRatio('9:16')">9:16</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="16:9" onclick="MC.export.setAiAspectRatio('16:9')">16:9</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="21:9" onclick="MC.export.setAiAspectRatio('21:9')">21:9</button>
+          </div>
+        </div>
+
+        <label class="ai-field-label">Resolution</label>
+        <div class="ai-count-row">
+          <button type="button" class="ai-count-btn selected" data-resolution="1k" onclick="MC.export.setAiResolution('1k')">1K</button>
+          <button type="button" class="ai-count-btn" data-resolution="2k" onclick="MC.export.setAiResolution('2k')">2K</button>
+          <button type="button" class="ai-count-btn" data-resolution="4k" onclick="MC.export.setAiResolution('4k')">4K</button>
+        </div>
+
+        <label class="ai-field-label" id="aiQualityLabel" style="display:none">Quality</label>
+        <div class="ai-count-row" id="aiQualityRow" style="display:none">
+          <button type="button" class="ai-count-btn" data-quality="low" onclick="MC.export.setAiQuality('low')">Low</button>
+          <button type="button" class="ai-count-btn selected" data-quality="medium" onclick="MC.export.setAiQuality('medium')">Medium</button>
+          <button type="button" class="ai-count-btn" data-quality="high" onclick="MC.export.setAiQuality('high')">High</button>
+        </div>
+
+        <label class="ai-field-label" id="aiModeLabel" style="display:none">수정 모드</label>
+        <div class="ai-mode-row" id="aiModeRow" style="display:none">
+          <button type="button" class="ai-mode-btn selected" data-mode="preserve-shape" onclick="MC.export.setAiMode('preserve-shape')">형태 유지·재질 교체</button>
+          <button type="button" class="ai-mode-btn" data-mode="replace-building" onclick="MC.export.setAiMode('replace-building')">다른 건물로 교체</button>
+        </div>
+        <p class="hint" id="aiRenderHint">참조 이미지를 연결하면 형태는 가운데 이미지 그대로 두고 지정한 부위만 바꿔서 생성합니다(무료, 로컬 ComfyUI가 켜져 있어야 함, 참조 이미지 최대 6장).</p>
+
+        <!-- 체크박스는 제목 줄에 두고 설명은 아래로 내린다 — 3줄짜리 글이 체크박스 옆으로 감기면 읽기 나쁘다. -->
+        <label class="ai-checkbox-row">
+          <span class="ai-check-head">
+            <input type="checkbox" id="aiEnhanceSurroundings" onchange="MC.export.setAiEnhanceSurroundings(this.checked)">
+            주변도 사실적으로 다듬기
+          </span>
+          <span class="ai-check-note">도로·나무·다른 건물까지 함께 다듬습니다. 생성이 한 단계 더 걸려 시간이 늘어납니다.</span>
+        </label>
+
+        <button class="btn-full primary" id="aiRenderBtn" style="margin-top:22px" onclick="MC.export.generateAiRender()">✨ AI 렌더 생성</button>
+      </div>
+
+      <!-- 가운데 고정 이미지(3단계 렌더 결과) + 그 주위를 자유롭게 떠다니는 참조 카드들.
+           카드는 좌우위아래 어디로든 끌어다 놓을 수 있고, 연결선은 매번 실제 위치를 재서
+           다시 그린다(정적 좌표 없음). 카드에서 "영역 그리기"를 누르고 이미지 위를 드래그하면
+           연결선이 이미지 가장자리가 아니라 그 영역 안까지 들어간다. -->
+      <div class="ai-link-zone" id="aiLinkZone">
+        <svg class="ai-connector-svg" id="aiConnectorSvg"></svg>
+
+        <div class="ai-zone-head">
+          <label class="ai-field-label" style="margin:0">참조 이미지 연결</label>
+          <span class="ai-zone-tip" id="aiZoneTip">카드를 끌어서 옮기고, 썸네일 위 네모 아이콘으로 이미지의 일부만 지정하세요.</span>
+          <button type="button" class="ai-ref-add-inline" onclick="MC.export.addAiMaterialSlot()" title="재질 칸 추가(타일링·벽돌 크기 등 재질 전용 처리를 받음)">+ 재질 추가</button>
+          <button type="button" class="ai-ref-add-inline" onclick="MC.export.addAiRefSlot()" title="참조 칸 추가">+ 참조 추가</button>
+        </div>
+
+        <div class="ai-canvas-pane">
+          <!-- viewport가 확대된 이미지를 칸 안에서만 보이게 잘라내고, 도구줄은 그 위에 떠서 이미지를 끌어도 안 밀린다. -->
+          <div class="ai-canvas-viewport" id="aiCanvasViewport">
+          <div class="ai-canvas-frame" id="aiCanvasFrame">
+            <img id="aiCanvasImg" class="ai-canvas-img">
+            <div class="ai-region-layer" id="aiRegionLayer"></div>
+            <div class="ai-region-hint" id="aiRegionHint">드래그해서 영역을 그리세요</div>
+          </div>
+          <!-- 영역 선택 도구 — 셋 다 같은 마스크를 만드는 서로 다른 방법이라 한 줄에 모아둔다. -->
+          <div class="ai-tool-row">
+            <button type="button" class="ai-tool-btn selected" data-tool="rect" onclick="MC.export.setAiRegionTool('rect')" title="네모로 영역 그리기"><span class="ico-rect"></span>사각형</button>
+            <span class="ai-lasso-wrap">
+              <button type="button" class="ai-tool-btn" data-tool="lasso" onclick="MC.export.pickLassoTool()" title="손으로 테두리 그리기 — 다시 누르면 종류 선택"><span class="ico-lasso"></span><span id="aiLassoLabel">올가미</span> ▾</button>
+              <span class="ai-lasso-menu" id="aiLassoMenu" style="display:none">
+                <button type="button" onclick="MC.export.setAiLassoMode('free')">자유 올가미</button>
+                <button type="button" onclick="MC.export.setAiLassoMode('poly')">다각형 올가미</button>
+                <button type="button" onclick="MC.export.setAiLassoMode('magnet')">자석 올가미</button>
+              </span>
+            </span>
+            <button type="button" class="ai-tool-btn" data-tool="wand" onclick="MC.export.setAiRegionTool('wand')" title="클릭한 곳과 비슷한 색 덩어리를 경계까지 잡기">✨ 자동</button>
+            <label class="ai-wand-tol" id="aiWandTol">
+              민감도
+              <input type="range" min="6" max="90" step="2" value="28" oninput="MC.export.setAiWandTolerance(this.value)">
+              <span id="aiWandTolValue">28</span>
+            </label>
+            <span class="ai-zoom-ctl">
+              <button type="button" class="ai-tool-btn" onclick="MC.export.aiZoomBy(1/1.25)" title="축소">−</button>
+              <span id="aiZoomLabel">100%</span>
+              <button type="button" class="ai-tool-btn" onclick="MC.export.aiZoomBy(1.25)" title="확대 (이미지 위에서 휠로도 확대/축소, 확대 중 빈 곳 드래그로 이동)">＋</button>
+              <button type="button" class="ai-tool-btn" onclick="MC.export.aiZoomReset()" title="원래 크기로">맞춤</button>
+            </span>
+          </div>
+          <!-- 오른쪽 아래 모서리 — 끌어서 이미지 칸 크기 조절 -->
+          <div class="ai-canvas-resize" id="aiCanvasResize" title="끌어서 이미지 칸 크기 조절"></div>
+          </div>
+          <div class="ai-canvas-status" id="aiCanvasStatus"><span class="dot"></span>참조 0장 연결됨</div>
+          <div class="ai-canvas-source" id="aiCanvasSource"></div>
+          <!-- 지도 캡처 대신 내 모델 화면으로 갈아 끼우기 — 주변이 없으면 재질 지시가 훨씬 잘 먹는다. -->
+          <div class="ai-base-swap">
+            <button type="button" class="ai-tool-btn" onclick="document.getElementById('aiBaseFile').click()" title="라이노·스케치업 등에서 뽑은 모델 화면(PNG/JPG)을 불러와 그 위에서 연습합니다">📁 파일에서 불러오기</button>
+            <input type="file" id="aiBaseFile" accept="image/*" class="file-input-hidden">
+          </div>
+        </div>
+
+        <div class="ai-ref-free" id="aiRefFree"></div>
+      </div>
+
+      <div class="ai-render-pane ai-output-pane">
+        <!-- 출력 카드 — 머리줄을 끌면 떼어져 떠다니고, 이 오른쪽 칸 위에 끌어다 놓으면 다시 붙는다(포토샵 패널식). -->
+        <div class="ai-output-card" id="aiOutputCard">
+        <div class="ai-output-head" title="끌면 떼어낼 수 있습니다 · 오른쪽 칸에 끌어다 놓으면 다시 붙습니다">
+          <h3>출력 <span class="ai-output-count" id="aiOutputCount">0장</span></h3>
+          <span class="ai-dock-btns">
+            <button type="button" data-dock title="떼어내기">⇱</button>
+            <button type="button" data-collapse title="접기 / 펴기">«</button>
+          </span>
+        </div>
+        <div id="aiRenderGrid" class="ai-render-grid" style="display:none"></div>
+        <button class="btn-full primary" id="aiForkSaveBtn" style="display:none;margin-top:10px" onclick="MC.export.saveForkCapture()">💾 새 카드로 저장</button>
+        <div id="aiForkSaveStatus" class="hint" style="margin-top:8px"></div>
+        <div class="ai-empty-output" id="aiEmptyOutput">
+          <div class="ai-empty-ico">◎</div>
+          <div class="ai-empty-ttl">생성된 결과가 없습니다</div>
+          <div class="ai-empty-sub">왼쪽에서 참조 이미지를 연결하고<br>"AI 렌더 생성"을 눌러보세요.</div>
+        </div>
+        </div>
+
+        <!-- 영역 레이어 목록 — 카드는 "무엇으로 바꿀지", 레이어는 "어디를 바꿀지". 한 레이어에 카드 여러 개,
+             한 카드에 레이어 여러 개가 다 된다. 줄 클릭=선택(Shift로 여러 개), 우클릭=병합/연결/잠금/이름/색/복제/삭제.
+             출력 칸 맨 아래에 붙는다 — 이미지 위를 덮지 않아 영역을 그리는 데 방해가 안 된다. -->
+        <div class="ai-layer-panel" id="aiLayerPanel">
+          <!-- 위쪽 손잡이 — 끌면 목록이 줄 단위로 늘고 준다(더블클릭하면 기본 5줄로) -->
+          <div class="ai-layer-grip" id="aiLayerGrip" title="끌어서 높이 조절 · 더블클릭하면 기본(5줄)으로"></div>
+          <div class="ai-layer-head" id="aiLayerHead" title="끌면 떼어낼 수 있습니다 · 떠 있을 때 더블클릭하면 다시 붙습니다">
+            <span>영역 레이어 <small id="aiLayerCount">0개</small></span>
+            <span class="ai-dock-btns">
+              <button type="button" data-dock title="떼어내기">⇱</button>
+              <button type="button" data-collapse title="접기 / 펴기">«</button>
+            </span>
+          </div>
+          <!-- 높이는 CSS로 5줄에 고정 — 비어 있어도 자리를 미리 잡아두고, 넘치면 안에서 스크롤된다. -->
+          <div class="ai-layer-list" id="aiLayerList"></div>
+          <!-- 포토샵식 아래 아이콘 줄 -->
+          <div class="ai-layer-tools">
+            <button type="button" id="aiLayerNewFolder" title="새 폴더 — 고른 레이어를 담습니다(안 고르면 빈 폴더)">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M1.9 12.7V3.7h3.8l1.3 1.6h7.1v7.4a.8.8 0 0 1-.8.8H2.7a.8.8 0 0 1-.8-.8Z"/></svg>
+            </button>
+            <button type="button" id="aiLayerNewLayer" title="새 레이어 — 이미지 가운데에 빈 사각형을 만듭니다">
+              <svg viewBox="0 0 16 16" width="14" height="14"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="2"/><path d="M8 5.4v5.2M5.4 8h5.2"/></svg>
+            </button>
+            <button type="button" id="aiLayerTrash" title="고른 레이어 삭제">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2.8 4.4h10.4M6.3 4.4V2.9h3.4v1.5M4.3 4.4l.6 8.5a.9.9 0 0 0 .9.8h4.4a.9.9 0 0 0 .9-.8l.6-8.5"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 지도 우측 툴바 -->
+  <div class="map-toolbar" id="mapToolbar">
+    <div class="tool-group">
+    <button class="tool-btn" onclick="MC.engine.resetNorth()" title="정북으로">
+      <span class="compass-dial"><svg id="compassNeedle" class="compass-needle" viewBox="0 0 16 16" width="16" height="16"><path d="M8 0 L11 8 L8 6 L5 8 Z" fill="#ef4444"/><path d="M8 16 L5 8 L8 10 L11 8 Z" fill="#60a5fa"/></svg>
+      </span>
+    </button>
+    <button class="tool-btn" onclick="MC.engine.locateMe()" title="현재 위치">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2"/><circle cx="8" cy="8" r="5.5"/><path d="M8 0.5V3M8 13V15.5M0.5 8H3M13 8H15.5"/></svg>
+    </button>
+    </div>
+
+    <div class="tool-group">
+    <button class="tool-btn" onclick="MC.engine.zoomIn()" title="확대">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2V14M2 8H14"/></svg>
+    </button>
+    <button class="tool-btn" onclick="MC.engine.zoomOut()" title="축소">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8H14"/></svg>
+    </button>
+    <button class="tool-btn" onclick="MC.engine.toggleFullscreen()" title="전체화면">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1 5V1H5M11 1H15V5M15 11V15H11M5 15H1V11"/></svg>
+    </button>
+    <button class="tool-btn" onclick="MC.engine.toggleMoveControl()" title="방향 이동">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="4" y="1" width="8" height="14" rx="4"/><path d="M8 1V6"/></svg>
+    </button>
+    </div>
+
+    <div class="tool-group">
+    <button class="tool-btn tool-btn-labeled" onclick="MC.engine.measurePlaceholder('거리')" title="거리 재기">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="1" y="6" width="14" height="4" rx="1" transform="rotate(-20 8 8)"/></svg>
+      <span>거리</span>
+    </button>
+    <button class="tool-btn tool-btn-labeled" onclick="MC.engine.measurePlaceholder('면적')" title="면적 재기">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="2" width="12" height="12" rx="1"/><circle cx="2" cy="2" r="1.4" fill="currentColor" stroke="none"/><circle cx="14" cy="2" r="1.4" fill="currentColor" stroke="none"/><circle cx="2" cy="14" r="1.4" fill="currentColor" stroke="none"/><circle cx="14" cy="14" r="1.4" fill="currentColor" stroke="none"/></svg>
+      <span>면적</span>
+    </button>
+    <button class="tool-btn tool-btn-labeled" onclick="MC.engine.measurePlaceholder('높이')" title="높이 재기">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 1V15M8 1L5.5 3.5M8 1L10.5 3.5M8 15L5.5 12.5M8 15L10.5 12.5"/></svg>
+      <span>높이</span>
+    </button>
+    <button class="tool-btn tool-btn-labeled" onclick="MC.engine.resetView()" title="초기화">
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M13.5 8A5.5 5.5 0 1 1 11.8 4.2"/><path d="M13.5 1.5V4.8H10.2"/></svg>
+      <span>초기화</span>
+    </button>
+    </div>
+  </div>
+
+  <!-- 하단 우측 카메라 정보 (내려다보는 높이·각도) -->
+  <div class="cam-info" id="camInfo">내려다보는 높이 - · 각도 -°</div>
+
+  <!-- 상태바 -->
+  <div id="statusBar" class="status-bar">지도를 클릭하여 필지 선택 또는 주소 검색</div>
+
+  <!-- 베이스맵 버튼 (1단계 전용) -->
+  <div class="layer-buttons" id="layerButtons">
+    <button class="layer-btn" id="btn-base" onclick="MC.engine.setBaseMap('Base')">일반지도</button>
+    <button class="layer-btn active" id="btn-sat" onclick="MC.engine.setBaseMap('Satellite')">위성영상</button>
+    <button class="layer-btn" id="btn-hyb" onclick="MC.engine.setBaseMap('Hybrid')">하이브리드</button>
+  </div>
+
+  <!-- 건물 3D 데이터 출처 표기 (OpenStreetMap ODbL 라이선스 요구사항) -->
+  <div class="osm-credit">지도: © VWorld · 건물 3D: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자</div>
+
+  <!-- ── 사이드 패널: 단계별 콘텐츠 ── -->
+  <div class="side-panel" id="sidePanel">
+
+    <!-- STEP 1: 대지·매스 -->
+    <section class="step-panel" id="panelStep1">
+      <div class="panel-head">
+        <h2>대지 정보 &amp; 매스</h2>
+        <p>V-World 필지 · 용도지역 기반 최대 건축 규모</p>
+      </div>
+
+      <div class="section">
+        <h3>주소 검색</h3>
+        <div class="search-row">
+          <input type="text" id="searchInput" placeholder="예: 서울시청, 강남역, 테헤란로">
+          <button class="btn btn-primary" onclick="MC.engine.doSearch()">검색</button>
+        </div>
+        <div id="searchDropdown" class="search-dropdown"></div>
+      </div>
+
+      <div class="section">
+        <h3>캡처 방식</h3>
+        <div class="chip-grid" id="captureModePicker">
+          <button class="chip-btn active" data-capture-mode="현재뷰">현재뷰</button>
+          <button class="chip-btn" data-capture-mode="건물합성">건물 합성</button>
+        </div>
+        <p class="hint" id="captureModeHint" style="margin-top:8px">현재 화면을 캡처하고 스타일만 씌웁니다. 대지·매스 입력은 필요 없습니다.</p>
+      </div>
+
+      <div class="section">
+        <h3>마우스 조작법</h3>
+        <div class="mouse-guide">
+          <div><b>왼쪽 드래그</b> — 지도 이동</div>
+          <div><b>오른쪽 드래그</b> — 카메라 회전·기울이기</div>
+          <div><b>휠 스크롤</b> — 확대·축소</div>
+        </div>
+      </div>
+
+      <!-- 현재뷰 전용 -->
+      <div class="section" id="sectionSiteLineToggle" style="display:none">
+        <button class="btn-full secondary" id="btnToggleSiteLine" onclick="MC.engine.toggleSiteLineVisibility()">대지라인 숨기기</button>
+        <button class="btn-full secondary" id="btnToggleGumball" onclick="MC.engine.toggleGumballVisibility()">검볼 숨기기</button>
+      </div>
+
+      <!-- 건물합성 전용: 대지 만들기 -->
+      <div class="section section-layer" id="sectionSiteBuilder" style="display:none">
+        <h3>① 대지 만들기</h3>
+        <p class="hint" id="siteEditingBadge" style="margin-bottom:8px">● 편집 중 — 지도를 클릭하세요</p>
+        <div class="chip-grid" id="siteModePicker">
+          <button class="chip-btn active" data-site-mode="select">대지 선택</button>
+          <button class="chip-btn" data-site-mode="draw">대지 그리기</button>
+        </div>
+        <p class="hint" id="siteModeHint" style="margin-top:8px">지도에서 건물을 클릭하면 외곽선을 대지로 가져옵니다. 경계가 없거나 비어 있으면 대지 그리기로 직접 입력하세요.</p>
+        <button class="btn-full primary" id="btnConfirmSite" style="margin-top:4px" onclick="MC.engine.confirmSite()">대지 확정 (꼭짓점 0개)</button>
+        <p class="hint" style="margin-top:6px">3개 이상 찍은 뒤 확정하면 합성 기준 대지로 저장됩니다.</p>
+        <button class="btn-full secondary" onclick="MC.engine.resetSiteSelection()">대지 선택 초기화</button>
+      </div>
+
+      <!-- 건물합성 전용: 대지 확정 후 표시 -->
+      <div class="section" id="sectionSiteInfo" style="display:none">
+        <h3>선택된 대지</h3>
+        <div class="row"><span class="lbl">주소</span><span class="val" id="site-addr" style="font-size:11px">-</span></div>
+        <div class="row"><span class="lbl">면적</span><span class="val big" id="site-area">-</span></div>
+      </div>
+
+      <div class="section section-layer" id="sectionBuildingHide" style="display:none">
+        <h3>② 3D 건물 끄기/켜기</h3>
+        <div class="chip-grid">
+          <button class="chip-btn" id="btnBuildingHideMode" onclick="MC.engine.toggleClickHideMode()">건물 끄기</button>
+          <button class="chip-btn" id="btnRestoreBuildings" onclick="MC.engine.restoreHiddenBuildingsUI()">건물 복원 (0)</button>
+        </div>
+        <p class="hint" style="margin-top:8px">건물 끄기를 켠 뒤 지도의 건물을 클릭하면 하나씩 숨겨집니다. 건물 복원을 누르면 숨겼던 건물이 모두 돌아옵니다.</p>
+      </div>
+
+      <div class="section section-layer" id="sectionMassSize" style="display:none">
+        <h3>③ 매스 만들기</h3>
+        <!-- 건축법규검토에서 넘어온 매스가 올라가 있을 때만 보인다. 이때 아래 상자 입력은
+             아무 효과가 없으므로 잠그고(cesium-engine.js updateImportedMassUI), 왜 잠겼는지 여기서 알린다. -->
+        <div id="importedMassBadge" style="display:none;background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+          <div style="font-size:12px;font-weight:600;color:#34d399;margin-bottom:4px">건축법규검토에서 넘어온 매스</div>
+          <div id="importedMassInfo" style="font-size:11px;color:var(--muted-2);line-height:1.6;margin-bottom:8px"></div>
+          <div style="font-size:11px;color:var(--muted-2);line-height:1.6;margin-bottom:8px">아래 가로·세로·층수 입력은 이 매스에 적용되지 않아 잠겨 있습니다. 직접 상자를 올리려면 해제하세요.</div>
+          <button class="btn btn-gray btn-small" onclick="MC.engine.clearMass()">넘어온 매스 해제</button>
+        </div>
+        <div id="glbBadge" style="display:none;background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.35);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+          <div style="font-size:12px;font-weight:600;color:#34d399;margin-bottom:4px">내 GLB 모델</div>
+          <div id="glbInfo" style="font-size:11px;color:var(--muted-2);line-height:1.6;margin-bottom:8px"></div>
+          <button class="btn btn-gray btn-small" onclick="MC.engine.clearMass()">GLB 해제</button>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:14px">
+          <div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:8px">내 모델 불러오기 (GLB)</div>
+          <label style="font-size:11px;color:var(--muted-2);display:block;margin-bottom:8px">라이노/스케치업에서 내보낸 .glb 파일 (외부 .bin/텍스처를 참조하는 .gltf는 지원되지 않습니다 — .glb로 내보내세요)
+            <input type="file" id="glbFileInput" accept=".glb,.gltf" class="mini-input full" style="padding:6px 8px">
+          </label>
+          <label style="font-size:11px;color:var(--muted-2);display:block;margin-bottom:8px">스케일 보정 (mm 단위로 내보냈다면 0.001)
+            <input type="number" id="glbScale" value="1" step="0.001" min="0.0001" class="mini-input full">
+          </label>
+          <button class="btn-full secondary" onclick="MC.engine.loadGlbFile(document.getElementById('glbFileInput').files[0])">GLB 불러오기</button>
+        </div>
+        <div class="mass-size-row">
+          <label>가로(m)<input type="number" id="massWidth" value="20" min="1" class="mini-input full"></label>
+          <label>세로(m)<input type="number" id="massDepth" value="15" min="1" class="mini-input full"></label>
+        </div>
+        <div class="mass-size-row">
+          <label>층수<input type="number" id="massManualFloors" value="5" min="1" class="mini-input full"></label>
+          <label>층고(m)<input type="number" id="massFloorHeight" value="3" min="2" max="6" step="0.1" class="mini-input full"></label>
+        </div>
+        <label style="font-size:11px;color:var(--muted-2);display:block;margin-bottom:10px">회전 <span id="massRotationVal">0</span>°
+          <input type="range" id="massRotation" min="0" max="359" step="0.1" value="0" class="time-slider" oninput="document.getElementById('massRotationVal').textContent=Math.round(this.value)">
+        </label>
+        <label style="font-size:11px;color:var(--muted-2);display:block;margin-bottom:10px">피치(앞뒤 기울기) <span id="massPitchVal">0</span>° <span style="opacity:.6">(더블클릭=0°)</span>
+          <input type="range" id="massPitch" min="-45" max="45" step="0.1" value="0" class="time-slider" oninput="document.getElementById('massPitchVal').textContent=Math.round(this.value)" ondblclick="this.value=0;document.getElementById('massPitchVal').textContent='0';this.dispatchEvent(new Event('input'))">
+        </label>
+        <label style="font-size:11px;color:var(--muted-2);display:block;margin-bottom:10px">롤(좌우 기울기) <span id="massRollVal">0</span>° <span style="opacity:.6">(더블클릭=0°)</span>
+          <input type="range" id="massRoll" min="-45" max="45" step="0.1" value="0" class="time-slider" oninput="document.getElementById('massRollVal').textContent=Math.round(this.value)" ondblclick="this.value=0;document.getElementById('massRollVal').textContent='0';this.dispatchEvent(new Event('input'))">
+        </label>
+
+        <p class="hint" style="margin-top:10px;margin-bottom:4px">미세조정 (건물 기준 이동 · 휠로 회전 미세조정)</p>
+        <label style="font-size:11px;color:var(--muted-2);display:block;margin-bottom:6px">이동 간격
+          <select id="massNudgeStep" class="time-slider" style="width:auto;display:inline-block;margin-left:6px">
+            <option value="1">1m</option>
+            <option value="0.5">0.5m</option>
+            <option value="0.25">0.25m</option>
+            <option value="0.1">0.1m</option>
+          </select>
+        </label>
+        <div class="mass-dpad">
+          <div></div>
+          <button class="btn btn-gray" onclick="MC.engine.nudgeMass('FWD', +document.getElementById('massNudgeStep').value, false, 'mass')">↑</button>
+          <div></div>
+          <button class="btn btn-gray" onclick="MC.engine.nudgeMass('LEFT', +document.getElementById('massNudgeStep').value, false, 'mass')">←</button>
+          <div class="mass-dpad-center" id="massOffsetDisplay">동 0m / 북 0m / 높이 0m</div>
+          <button class="btn btn-gray" onclick="MC.engine.nudgeMass('RIGHT', +document.getElementById('massNudgeStep').value, false, 'mass')">→</button>
+          <div></div>
+          <button class="btn btn-gray" onclick="MC.engine.nudgeMass('BACK', +document.getElementById('massNudgeStep').value, false, 'mass')">↓</button>
+          <button class="btn btn-gray" onclick="MC.engine.nudgeMass('origin')">원점</button>
+          <button class="btn btn-gray" onclick="MC.engine.nudgeMass('DOWN', +document.getElementById('massNudgeStep').value)">▼ 낮게</button>
+          <div></div>
+          <button class="btn btn-gray" onclick="MC.engine.nudgeMass('UP', +document.getElementById('massNudgeStep').value)">▲ 높게</button>
+        </div>
+        <p class="hint" style="margin-top:8px">↑↓←→는 화면 기준이 아니라 건물(매스) 자체의 앞·옆 방향입니다 — 검볼의 초록(앞)·빨강(옆) 화살표와 같은 방향입니다. 매스를 회전시키면 버튼 방향도 같이 돌아갑니다.</p>
+        <p class="hint" style="margin-top:4px">검볼(3D 화면 드래그): Shift+스케일핸들=균일 확대축소, Cmd/Ctrl+화살표=위젯만 이동</p>
+
+        <div class="actions" style="padding-left:0;padding-right:0">
+          <button class="btn-full primary" id="btnPlaceMass" onclick="MC.engine.placeMassOnParcel()">대지 위에 매스 올리기</button>
+          <button class="btn-full secondary" onclick="MC.engine.clearMass()">매스 초기화</button>
+        </div>
+      </div>
+
+      <div class="btn-row" style="padding:14px 18px">
+        <button class="btn btn-gray" id="btnStep1Prev" disabled>이전</button>
+        <button class="btn btn-primary" onclick="MC.app.goToStep(2)">다음</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: 뷰·스타일 -->
+    <section class="step-panel" id="panelStep2" style="display:none">
+      <div class="panel-head">
+        <h2>뷰 &amp; 스타일</h2>
+        <p>카메라 앵글, 렌더링 스타일, 시간·계절을 정하세요</p>
+      </div>
+
+      <div class="section">
+        <h3>카메라 앵글</h3>
+        <div class="chip-grid" id="cameraPresets">
+          <button class="chip-btn" data-preset="eyelevel">아이레벨</button>
+          <button class="chip-btn" data-preset="front">정면</button>
+          <button class="chip-btn active" data-preset="aerial45">조감 45°</button>
+          <button class="chip-btn" data-preset="topdown">탑뷰</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>렌더링 스타일</h3>
+        <div class="chip-grid" id="stylePicker">
+          <button class="chip-btn active" data-style="포토리얼리스틱">포토리얼리스틱</button>
+          <button class="chip-btn" data-style="건축 스케치">건축 스케치</button>
+          <button class="chip-btn" data-style="건축 모형">건축 모형</button>
+          <button class="chip-btn" data-style="라인 드로잉">라인 드로잉</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>시간대</h3>
+        <input type="range" id="timeSlider" min="0" max="23" value="14" class="time-slider">
+        <div class="time-labels"><span>00시</span><span id="timeLabel">14시</span><span>23시</span></div>
+      </div>
+
+      <div class="section">
+        <h3>계절</h3>
+        <select id="seasonSelect" class="select-full">
+          <option value="봄">봄</option>
+          <option value="여름" selected>여름</option>
+          <option value="가을">가을</option>
+          <option value="겨울">겨울</option>
+        </select>
+      </div>
+
+      <div class="btn-row" style="padding:14px 18px">
+        <button class="btn btn-gray" onclick="MC.app.goToStep(1)">이전</button>
+        <button class="btn btn-primary" onclick="MC.app.goToStep(3)">다음: 검토·내보내기 →</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: 검토·내보내기 -->
+    <section class="step-panel" id="panelStep3" style="display:none">
+      <div class="panel-head">
+        <h2>검토 &amp; 내보내기</h2>
+        <p>화면을 캡처하고 AI 프롬프트를 생성하세요</p>
+      </div>
+
+      <div class="section">
+        <button class="btn-full primary" onclick="MC.export.captureScreen()">📷 현재 화면 캡처</button>
+        <div id="captureThumbWrap" style="display:none">
+          <img id="captureThumb" class="capture-thumb" alt="캡처 미리보기">
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>AI 렌더링 프롬프트</h3>
+        <textarea id="promptText" class="prompt-box" rows="10" placeholder="화면을 캡처하면 프롬프트가 자동으로 생성됩니다"></textarea>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="MC.export.copyPrompt()">📋 프롬프트 복사</button>
+          <button class="btn btn-primary" onclick="MC.export.copyImage()">🖼 이미지 복사</button>
+          <a href="https://chatgpt.com" target="_blank" rel="noopener" class="btn btn-gray">ChatGPT 열기 ↗</a>
+        </div>
+      </div>
+
+      <div class="section">
+        <h3>AI 렌더 생성 (베타)</h3>
+        <p class="hint">참조 이미지를 연결하면 형태는 캡처한 화면 그대로 유지한 채 재질·조명·스타일만 바꿔서 자동 생성합니다.</p>
+        <button class="btn-full primary" onclick="MC.export.openAiRenderOverlay()">🖼️ AI 렌더 워크벤치 열기</button>
+      </div>
+
+      <div class="section">
+        <h3>🎬 카메라 경로 영상</h3>
+        <p class="hint">마우스로 화면을 맞춘 뒤 "여기 추가"를 누르면 그 장면이 지점으로 저장됩니다. 각 지점 옆 초 입력칸으로 그 지점까지 오는 데 걸리는 시간을 직접 정하세요 — 짧게 주면 빠르게, 길게 주면 천천히 지나갑니다. ▲▼는 순서, ⟳는 지금 화면을 그 지점에 다시 담기입니다.</p>
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn btn-primary" onclick="MC.campath.addPoint()">📍 여기 추가</button>
+          <button class="btn btn-gray" onclick="MC.campath.makeTurntable()" title="지금 보는 각도에서 대지를 한 바퀴 도는 지점 12개를 자동으로 만듭니다">🔄 한 바퀴</button>
+        </div>
+        <div id="camPathList" class="ai-layer-list" style="margin-top:8px;border:1px solid var(--border);border-radius:7px"></div>
+        <div class="btn-row">
+          <button class="btn btn-gray btn-small" id="camPathPreviewBtn" onclick="MC.campath.preview()">▶ 미리보기</button>
+          <button class="btn btn-gray btn-small" onclick="MC.campath.clearAll()">전체 지우기</button>
+          <span id="camPathTotal" class="hint" style="margin-left:auto;align-self:center"></span>
+        </div>
+        <button class="btn-full primary" id="camPathRecordBtn" style="margin-top:8px" onclick="MC.campath.record()">🎥 영상 녹화</button>
+      </div>
+
+      <div class="section">
+        <h3>Before / After 비교</h3>
+        <p class="hint">ChatGPT에서 받은 렌더링 이미지를 업로드하면 캡처 화면과 비교할 수 있습니다.</p>
+        <input type="file" id="renderUpload" accept="image/*" class="file-input">
+        <div id="compareWrap" class="compare-wrap" style="display:none">
+          <div class="compare-inner">
+            <img id="compareAfter" class="compare-img">
+            <div class="compare-before-wrap" id="compareBeforeWrap">
+              <img id="compareBefore" class="compare-img">
+            </div>
+            <div class="compare-handle" id="compareHandle"></div>
+          </div>
+          <button class="btn btn-gray btn-small" id="reopenMainCompareBtn" style="margin-top:8px" onclick="MC.export.openMainCompare()">🔍 메인 화면에 크게 보기</button>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-full primary" onclick="MC.export.saveCapture()">💾 갤러리에 저장</button>
+      </div>
+      <div class="btn-row" style="padding:14px 18px">
+        <button class="btn btn-gray" onclick="MC.app.goToStep(2)">이전</button>
+        <button class="btn btn-primary" onclick="MC.app.goToStep(4)">다음: 갤러리 →</button>
+      </div>
+    </section>
+
+    <!-- STEP 4: 갤러리 -->
+    <section class="step-panel wide" id="panelStep4" style="display:none">
+      <div class="panel-head">
+        <h2>갤러리</h2>
+        <p>내 캡처와 커뮤니티 쇼케이스</p>
+      </div>
+
+      <div class="gallery-tabs">
+        <button class="gallery-tab active" data-gtab="mine">내 캡처</button>
+        <button class="gallery-tab" data-gtab="public">커뮤니티 쇼케이스</button>
+        <button class="gallery-tab" data-gtab="survey">설문 남기기</button>
+      </div>
+
+      <div class="gallery-view" id="galleryMine"></div>
+      <div class="gallery-view" id="galleryPublic" style="display:none"></div>
+      <div class="gallery-view" id="gallerySurvey" style="display:none">
+        <div class="section">
+          <h3>이용 소감을 들려주세요</h3>
+          <div class="rating-row" id="ratingRow">
+            <button class="star" data-rating="1">★</button>
+            <button class="star" data-rating="2">★</button>
+            <button class="star" data-rating="3">★</button>
+            <button class="star" data-rating="4">★</button>
+            <button class="star" data-rating="5">★</button>
+          </div>
+          <textarea id="surveyComment" class="prompt-box" rows="4" placeholder="자유롭게 의견을 남겨주세요 (선택)"></textarea>
+          <button class="btn-full primary" onclick="MC.gallery.submitSurvey()">설문 제출</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 5: AI 수정 — 내 갤러리 사진을 골라 바로 AI 재수정 오버레이를 연다 -->
+    <section class="step-panel wide" id="panelStep5" style="display:none">
+      <div class="panel-head">
+        <h2>AI 수정</h2>
+        <p>내 갤러리 사진을 골라 형태 유지/건물 교체 모드로 다시 렌더링합니다</p>
+        <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button type="button" class="ai-tool-btn" onclick="document.getElementById('aiUploadFile').click()">＋ 내 이미지 올리기</button>
+          <span style="font-size:11px;color:var(--muted)">지도 없이 사진(PNG·JPG·WEBP)을 바로 갤러리에 넣습니다 — 올리면 아래 맨 앞에 카드로 뜹니다</span>
+        </div>
+        <input type="file" id="aiUploadFile" accept="image/png,image/jpeg,image/webp" class="file-input-hidden" onchange="MC.gallery.uploadImage(this.files[0]); this.value=''">
+      </div>
+      <div class="gallery-view" id="aiEditPicker"></div>
+    </section>
+
+
+  </div><!-- /sidePanel -->
+</div><!-- /appShell -->
+
+<script src="js/api.js"></script>
+<script src="js/ui/util.js"></script>
+<script src="js/ui/compare.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/gumball.js"></script>
+<script src="js/cesium-engine.js"></script>
+<script src="js/step2-view.js"></script>
+<script src="js/prompt-templates.js"></script>
+<script src="js/step3-export.js"></script>
+<script src="js/ai/state.js"></script>
+<script src="js/ai/providers/local.js"></script>
+<script src="js/ai/refs.js"></script>
+<script src="js/ai/workbench-legacy.js"></script>
+<script src="js/ai/workbench.js"></script>
+<script src="js/cam-path-math.js"></script>
+<script src="js/cam-path.js"></script>
+<script src="js/step4-gallery.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

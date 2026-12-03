@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MassCraft — 관리자</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  body { overflow-y: auto; }
+  .admin-wrap { max-width: 860px; margin: 0 auto; padding: 24px; }
+  .admin-header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .admin-header h1 { font-size: 18px; color: var(--accent-strong); }
+  .admin-header a { margin-left: auto; }
+  .admin-section { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; }
+  .admin-section h2 { font-size: 13px; color: var(--text); margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-soft); }
+  th { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; }
+  td { color: var(--text); }
+  .role-badge { padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+  .role-badge.pending { background: rgba(251,191,36,0.15); color: #fbbf24; }
+  .role-badge.user { background: var(--accent-soft); color: var(--accent-strong); }
+  .role-badge.admin { background: rgba(167,139,250,0.15); color: #a78bfa; }
+  .approve-btn { padding: 5px 10px; font-size: 11px; border-radius: 5px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent-strong); cursor: pointer; }
+  .empty-row { color: var(--muted); text-align: center; padding: 16px; }
+  .stat-row { display: flex; gap: 24px; margin-bottom: 12px; }
+  .stat { font-size: 13px; color: var(--muted-2); }
+  .stat b { color: var(--accent-strong); font-size: 18px; display: block; }
+</style>
+</head>
+<body>
+<div class="admin-wrap">
+  <div class="admin-header">
+    <span class="brand-mark">◆</span>
+    <h1>MassCraft 관리자</h1>
+    <a href="index.html" class="btn btn-gray btn-small">← 앱으로</a>
+  </div>
+
+  <div class="admin-section">
+    <h2>승인 대기 사용자</h2>
+    <table id="pendingTable">
+      <thead><tr><th>이메일</th><th>닉네임</th><th>목적</th><th>가입일</th><th></th></tr></thead>
+      <tbody><tr><td colspan="5" class="empty-row">불러오는 중...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="admin-section">
+    <h2>전체 사용자</h2>
+    <table id="allUsersTable">
+      <thead><tr><th>이메일</th><th>닉네임</th><th>권한</th><th>가입일</th><th>비밀번호</th></tr></thead>
+      <tbody><tr><td colspan="4" class="empty-row">불러오는 중...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="admin-section">
+    <h2>설문 결과</h2>
+    <div class="stat-row">
+      <div class="stat"><b id="statAvg">-</b>평균 별점</div>
+      <div class="stat"><b id="statTotal">-</b>응답 수</div>
+    </div>
+    <table id="surveyTable">
+      <thead><tr><th>닉네임</th><th>별점</th><th>의견</th><th>일시</th></tr></thead>
+      <tbody><tr><td colspan="4" class="empty-row">불러오는 중...</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="admin-section">
+    <h2>통계 초기화</h2>
+    <button class="btn btn-gray" id="resetStatsBtn">통계 초기화</button>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/ui/util.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

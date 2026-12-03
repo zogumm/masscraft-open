@@ -1,0 +1,14 @@
+node_modules/
+test-results/
+playwright-report/
+server/data/app.db
+server/data/app.db-*
+server/data/uploads/*
+!server/data/uploads/.gitkeep
+.env
+server/data/gcp-vertex-key.json
+server/data/*-key.txt
+server/data/*-key.json
+.claude/
+.superpowers/
+cad_mcp.log

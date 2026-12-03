@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MassCraft AI수정</title>
+<!-- AI수정 전용 페이지(2026-10-26, docs/v2/2026-10-26_AI수정페이지/). 가운데·레이어·결과·영상은 v1 AI수정 탭의
+     화면 틀(index.html)을 줄 단위로 그대로 옮기고 js/edit/edit-workbench.js(레거시 사본)가 움직인다.
+     겉모양은 디자인 시안 A(ui-ux-pro-max) + C(impeccable)의 "선택한 레이어 정보" 칸. 이 파일은
+     scratchpad의 edit.template.html에서 조립됐다 — 기존 틀 구역은 손으로 고치지 말고 index.html 기준으로 다시 붙일 것. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+/* 시안 A 변수 — 기존 틀(app.css .ai-*)도 아래 덮어쓰기에서 이 값을 쓴다 */
+:root{
+  --e-deep:#020203; --e-base:#08080a; --e-elev:#0e0e11; --e-surface:rgba(255,255,255,.04); --e-surface2:rgba(255,255,255,.07);
+  --e-fg:#EDEDEF; --e-muted:#8A8F98; --e-dim:#5d626b;
+  --e-line:rgba(255,255,255,.08); --e-line2:rgba(255,255,255,.14);
+  --e-accent:#5E6AD2; --e-accent-hi:#7b86e6; --e-glow:rgba(94,106,210,.28);
+  --e-free:#3fb68b; --e-paid:#e0a64a; --e-slot:#f5d547;
+  --e-font:"Inter","Noto Sans KR",system-ui,sans-serif;
+}
+html,body{height:100%}
+body{background:var(--e-deep);color:var(--e-fg);font:13px/1.5 var(--e-font);overflow:hidden;-webkit-font-smoothing:antialiased;color-scheme:dark}
+.e-app :focus-visible{outline:2px solid var(--e-accent-hi);outline-offset:2px}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+.e-app{display:grid;grid-template-rows:44px 1fr;height:100vh;min-width:1280px}
+.e-top{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--e-line);background:var(--e-base)}
+.e-brand{font-weight:700;letter-spacing:.14em;font-size:12px;display:flex;align-items:center;gap:8px}
+.e-brand b{color:var(--e-accent-hi);font-size:11px}
+.e-crumb{color:var(--e-dim)} .e-page{font-weight:600}
+.e-sp{flex:1}
+.e-user{color:var(--e-muted);font-size:12px}
+.e-ghost{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--e-line);color:var(--e-muted);text-decoration:none;font-size:12px}
+.e-ghost:hover{background:var(--e-surface2);color:var(--e-fg)}
+
+/* #aiRenderOverlay: 레거시 코드가 이 id로 "화면이 열려 있나"를 확인한다(키보드 단축키 등) — 항상 보이는 본체에 붙인다 */
+#aiRenderOverlay{display:grid !important;grid-template-columns:300px 1fr 320px;min-height:0;position:static}
+.e-panel{background:var(--e-base);display:flex;flex-direction:column;min-height:0}
+.e-left{border-right:1px solid var(--e-line)}
+.e-right{border-left:1px solid var(--e-line)}
+.e-scroll{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.e-lbl{font-size:11px;font-weight:600;color:var(--e-muted);letter-spacing:.04em;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.e-lbl .n{color:var(--e-dim);font-weight:500}
+.e-models{display:flex;flex-direction:column;gap:4px}
+.e-model{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-surface);color:var(--e-fg);text-align:left;cursor:pointer;font:inherit}
+.e-model:hover{background:var(--e-surface2)}
+.e-model .dot{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--e-dim);flex:none}
+.e-model .nm{font-weight:600}
+.e-model .meta{margin-left:auto;font-size:11px;color:var(--e-muted)}
+.e-model.on{border-color:var(--e-accent);background:rgba(94,106,210,.12)}
+.e-model.on .dot{border-color:var(--e-accent-hi);background:radial-gradient(circle,var(--e-accent-hi) 0 4px,transparent 5px)}
+.e-model:disabled{opacity:.45;cursor:not-allowed}
+.e-free{color:var(--e-free)} .e-paid{color:var(--e-paid)}
+.e-seg{display:flex;padding:3px;gap:3px;border-radius:8px;background:var(--e-deep);border:1px solid var(--e-line)}
+.e-seg button{flex:1;height:28px;border-radius:5px;color:var(--e-muted);font:500 12px var(--e-font);background:none;border:0;cursor:pointer}
+.e-seg button:hover{color:var(--e-fg)}
+.e-seg button.on{background:var(--e-surface2);color:var(--e-fg);box-shadow:inset 0 0 0 1px var(--e-line2)}
+.e-seg.sm button{height:22px;font-size:11px}
+.e-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.e-select{width:100%;height:32px;padding:0 8px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-surface);color:var(--e-fg);font:inherit}
+.e-select option{background:#111;color:#eee}
+.e-fixed{margin-top:6px;padding:10px;border-radius:8px;background:var(--e-deep);border:1px dashed var(--e-line2);font:11.5px/1.9 var(--e-font);color:var(--e-dim);max-height:220px;overflow:auto}
+.e-fixed input{display:inline;width:auto;padding:0 6px;border-radius:4px;background:rgba(245,213,71,.14);color:var(--e-slot);border:1px solid rgba(245,213,71,.45);font:500 11.5px var(--e-font)}
+.e-hint{font-size:11px;color:var(--e-dim);margin-top:6px}
+#aiOverlayPrompt{width:100%;resize:vertical;min-height:72px;height:96px;padding:8px 10px;border-radius:8px;border:1px solid var(--e-line);background:var(--e-surface);color:var(--e-fg);font:12.5px/1.5 var(--e-font)}
+.e-foot{padding:12px 16px 14px;border-top:1px solid var(--e-line);background:var(--e-base)}
+.e-cta{position:relative;width:100%;height:46px;border-radius:8px;border:0;background:var(--e-accent);color:#fff;font:700 15px var(--e-font);display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.1) inset,0 8px 24px var(--e-glow)}
+.e-cta:hover{background:var(--e-accent-hi)} .e-cta:active{transform:scale(.98)} .e-cta:disabled{opacity:.6;cursor:wait}
+.e-cta .badge{position:absolute;right:12px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(63,182,139,.18);color:#7fe0bb;border:1px solid rgba(63,182,139,.4)}
+.e-cta .badge.paid{background:rgba(224,166,74,.15);color:var(--e-paid);border-color:rgba(224,166,74,.4)}
+#statusBar{display:block;text-align:center;margin-top:6px;color:var(--e-dim);font-size:11px;min-height:16px}
+
+/* 가운데 — 기존 틀(.ai-link-zone)을 그대로 쓰되 시안 A 색으로 */
+.e-center{min-height:0;position:relative;overflow:hidden;background:var(--e-deep);background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1px);background-size:16px 16px}
+.e-center .ai-link-zone{height:100%;min-height:0}
+
+/* 오른쪽 탭 */
+.e-tabs{display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--e-line);height:44px;align-items:flex-end}
+.e-tabs button{flex:1;height:36px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--e-muted);font:600 12.5px var(--e-font);background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}
+.e-tabs button:hover{color:var(--e-fg)}
+.e-tabs button[aria-selected=true]{color:var(--e-fg);border-bottom-color:var(--e-accent)}
+.e-pane{display:none;flex:1;flex-direction:column;min-height:0;overflow:auto;padding:10px}
+.e-pane.on{display:flex}
+/* 레거시 레이어 창·출력 카드는 원래 떠다니는 카드 — 탭 안에선 꽉 채운다 */
+.e-pane .ai-layer-panel,.e-pane .ai-output-card{position:static !important;width:auto !important;height:auto !important;margin:0;box-shadow:none;border:0;background:transparent}
+.e-pane .ai-layer-list{height:auto !important;min-height:160px;max-height:none}
+.e-pane .ai-layer-grip,.e-pane .ai-dock-btns{display:none}
+.e-info{margin-top:12px;border:1px solid var(--e-line);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:44px 1fr;gap:4px 8px;font-size:12px}
+.e-info dt{color:var(--e-dim)} .e-info dd{margin:0;color:var(--e-fg)}
+.e-info .empty{grid-column:1/-1;color:var(--e-dim)}
+.e-legacy-hidden{display:none !important}
+/* 원근 기준선 도구 */
+.e-pers{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.e-pers button{height:28px;border-radius:6px;border:1px solid var(--e-line);background:var(--e-surface);color:var(--e-muted);font:500 11px var(--e-font);cursor:pointer;box-shadow:inset 0 -2px 0 var(--c,transparent)}
+.e-pers button.on{color:#fff;background:rgba(94,106,210,.2);border-color:var(--e-accent)}
+.e-pers button.done{color:var(--e-fg)}
+.e-num{font-size:11px;color:var(--e-muted);display:flex;flex-direction:column;gap:3px}
+.e-num input{height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--e-line);background:var(--e-surface);color:var(--e-fg);font:12px var(--e-font)}
+#ePersLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6;overflow:visible}
+#ePersLayer.drawing{pointer-events:auto;cursor:crosshair}
+/* 참조 카드 사용 선택칸 */
+.e-use{display:flex;gap:2px;margin-top:4px;padding:2px;border-radius:6px;background:var(--e-deep);border:1px solid var(--e-line)}
+.e-use button{flex:1;height:20px;border:0;border-radius:4px;background:none;color:var(--e-dim);font:500 10px var(--e-font);cursor:pointer;white-space:nowrap;padding:0 2px}
+.e-use button.on{background:var(--e-surface2);color:var(--e-fg)}
+.e-use button.on[data-u=link]{background:rgba(255,77,125,.2);color:#ff9bb6}
+/* 미리보기 */
+#ePreview{max-width:min(1100px,94vw);width:94vw;border:1px solid var(--e-line2);border-radius:12px;background:var(--e-elev);color:var(--e-fg);padding:14px}
+#ePreview::backdrop{background:rgba(0,0,0,.6)}
+#ePreview .row{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+#ePreview img{width:100%;border-radius:6px}
+#ePreview pre{white-space:pre-wrap;font:12px/1.6 var(--e-font);margin:0;max-height:60vh;overflow:auto;background:var(--e-deep);padding:10px;border-radius:6px}
+#ePreview .thumbs{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#ePreview .thumbs figure{margin:0;font-size:11px;color:var(--e-muted);text-align:center}
+#ePreview .thumbs img{width:110px;height:70px;object-fit:cover}
+</style>
+</head>
+<body>
+  <dialog id="imgLightbox" class="img-lightbox">
+    <button class="main-compare-close lightbox-close" onclick="document.getElementById('imgLightbox').close()">✕ 닫기</button>
+    <img id="imgLightboxImg" alt="">
+    <!-- 영상 결과를 크게 볼 때는 이미지 대신 이 태그를 켠다(같은 라이트박스 껍데기 재사용). -->
+    <video id="imgLightboxVideo" controls playsinline style="display:none;max-width:92vw;max-height:92vh;border-radius:10px;background:#000"></video>
+  </dialog>
+  <dialog id="seedPreview" class="img-lightbox seed-preview">
+    <img id="seedPreviewImg" alt="서버로 보낼 밑그림">
+    <form method="dialog" class="seed-preview-bar">
+      <span>재질이 칠해진 범위 = 실제로 다시 그릴 영역입니다. 캡·기단부가 빠졌으면 취소하고 영역을 다시 지정하세요.
+        <br><b id="seedPreviewNote"></b></span>
+      <button class="btn btn-gray" value="">취소</button>
+      <button class="btn btn-primary" value="go">이대로 생성</button>
+    </form>
+  </dialog>
+
+<div class="e-app">
+  <header class="e-top">
+    <div class="e-brand"><b>◆</b>MASSCRAFT</div><span class="e-crumb">/</span><span class="e-page">AI수정</span>
+    <span class="e-sp"></span>
+    <span class="e-user" id="eUser"></span>
+    <a class="e-ghost" href="/">← 전체 앱</a>
+  </header>
+
+  <div id="aiRenderOverlay">
+    <aside class="e-panel e-left" aria-label="생성 설정">
+      <div class="e-scroll">
+        <section>
+          <div class="e-lbl"><span class="n">01</span>모델</div>
+          <div class="e-models" id="eModels">
+            <button type="button" class="e-model" data-p="local"><span class="dot"></span><span class="nm">로컬</span><span class="meta e-free">무료</span></button>
+            <button type="button" class="e-model on" data-p="codex"><span class="dot"></span><span class="nm">Codex</span><span class="meta"><span class="e-free">무료</span> · 1~2분</span></button>
+          </div>
+        </section>
+        <section>
+          <div class="e-lbl"><span class="n">02</span>수정 모드</div>
+          <div class="e-seg" id="eMode"><button type="button" class="on" data-v="preserve-shape">형태 유지·재질 교체</button><button type="button" data-v="replace-building">다른 건물로 교체</button></div>
+        </section>
+        <section class="e-row2">
+          <div><div class="e-lbl">해상도</div><div class="e-seg sm" id="eRes"><button type="button" class="on" data-v="1k">1K</button><button type="button" data-v="2k">2K</button><button type="button" data-v="4k">4K</button></div></div>
+          <div><div class="e-lbl">장수</div><div class="e-seg sm" id="eCount"><button type="button" class="on" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="4">4</button></div></div>
+        </section>
+        <section>
+          <div class="e-lbl"><span class="n">03</span>프롬프트 카탈로그</div>
+          <select class="e-select" id="eCat"><option value="">안 씀 — 아래에 직접 쓰기</option></select>
+          <div id="eCatBox" hidden>
+            <div class="e-hint" id="eCatWhen"></div>
+            <div class="e-fixed" id="eCatText"></div>
+            <div class="e-hint">회색은 고정, 노란 칸만 고칩니다. 카탈로그를 쓰는 동안은 결과를 원본으로 이어 쓰지 않습니다.</div>
+          </div>
+        </section>
+        <section>
+          <label class="e-lbl" for="aiOverlayPrompt"><span class="n">04</span><span id="ePromptLabel">요청 문장</span></label>
+          <textarea id="aiOverlayPrompt" placeholder="예: 박스 안에 참조한 주변건물을 넣어줘. 각도나 형태 모두 픽스하고"></textarea>
+          <label class="e-hint" style="display:flex;gap:6px;align-items:flex-start;cursor:pointer;color:var(--e-muted)"><input type="checkbox" id="eWholeReal" style="margin-top:2px"> 사진 전체도 실사화 — 박스는 지시대로, 나머지 전체는 사진처럼(렌더 이미지일 때). 끄면 박스 밖은 원본 그대로.</label>
+        </section>
+        <section>
+          <div class="e-lbl"><span class="n">05</span>원근 기준선 <span style="font-weight:400;color:var(--e-dim)">(Codex·Gemini)</span></div>
+          <div class="e-hint" style="margin:0 0 6px">옆 건물 <b>정면</b> 위에 선을 하나씩 끌어 그으세요. 처마선·바닥선은 꼭, 층선·옆면선은 있으면 더 정확합니다.</div>
+          <div class="e-pers" id="ePersTools">
+            <button type="button" data-k="eave" style="--c:#ffd400">처마선</button>
+            <button type="button" data-k="base" style="--c:#ff8c00">바닥선</button>
+            <button type="button" data-k="floor" style="--c:#00e5ff">층선</button>
+            <button type="button" data-k="side" style="--c:#ff6bd6">옆면선</button>
+            <button type="button" data-k="clear" title="그은 선 모두 지우기">지우기</button>
+          </div>
+          <div class="e-row2" style="margin-top:8px">
+            <label class="e-num">옆 건물 처마 <input type="number" id="eNeighborM" step="0.1" min="0" placeholder="m"></label>
+            <label class="e-num">새 건물 처마 <input type="number" id="eNewM" step="0.1" min="0" placeholder="m"></label>
+          </div>
+          <div class="e-hint" id="ePersInfo">선을 그으면 눈높이·소실점을 계산해 새 건물 자리 목표선을 만듭니다. 높이를 비우면 옆 건물과 같은 높이로 맞춥니다.</div>
+        </section>
+        <button type="button" class="e-ghost" id="ePreviewBtn" style="justify-content:center">보낼 내용 미리보기</button>
+      </div>
+      <div class="e-foot">
+        <button type="button" class="e-cta" id="aiRenderBtn" onclick="MC.export.generateAiRender()"><svg class="i" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>생성<span class="badge" id="eCost">무료</span></button>
+        <small id="statusBar"></small>
+      </div>
+    </aside>
+
+    <main class="e-center">
+      <!-- 가운데 고정 이미지(3단계 렌더 결과) + 그 주위를 자유롭게 떠다니는 참조 카드들.
+           카드는 좌우위아래 어디로든 끌어다 놓을 수 있고, 연결선은 매번 실제 위치를 재서
+           다시 그린다(정적 좌표 없음). 카드에서 "영역 그리기"를 누르고 이미지 위를 드래그하면
+           연결선이 이미지 가장자리가 아니라 그 영역 안까지 들어간다. -->
+      <div class="ai-link-zone" id="aiLinkZone">
+        <svg class="ai-connector-svg" id="aiConnectorSvg"></svg>
+
+        <div class="ai-zone-head">
+          <label class="ai-field-label" style="margin:0">참조 이미지 연결</label>
+          <span class="ai-zone-tip" id="aiZoneTip">카드를 끌어서 옮기고, 썸네일 위 네모 아이콘으로 이미지의 일부만 지정하세요.</span>
+          <button type="button" class="ai-ref-add-inline" onclick="MC.export.addAiMaterialSlot()" title="재질 칸 추가(타일링·벽돌 크기 등 재질 전용 처리를 받음)">+ 재질 추가</button>
+          <button type="button" class="ai-ref-add-inline" onclick="MC.export.addAiRefSlot()" title="참조 칸 추가">+ 참조 추가</button>
+        </div>
+
+        <div class="ai-canvas-pane">
+          <!-- viewport가 확대된 이미지를 칸 안에서만 보이게 잘라내고, 도구줄은 그 위에 떠서 이미지를 끌어도 안 밀린다. -->
+          <div class="ai-canvas-viewport" id="aiCanvasViewport">
+          <div class="ai-canvas-frame" id="aiCanvasFrame">
+            <img id="aiCanvasImg" class="ai-canvas-img">
+            <div class="ai-region-layer" id="aiRegionLayer"></div>
+            <div class="ai-region-hint" id="aiRegionHint">드래그해서 영역을 그리세요</div>
+          </div>
+          <!-- 영역 선택 도구 — 셋 다 같은 마스크를 만드는 서로 다른 방법이라 한 줄에 모아둔다. -->
+          <div class="ai-tool-row">
+            <button type="button" class="ai-tool-btn selected" data-tool="rect" onclick="MC.export.setAiRegionTool('rect')" title="네모로 영역 그리기"><span class="ico-rect"></span>사각형</button>
+            <span class="ai-lasso-wrap">
+              <button type="button" class="ai-tool-btn" data-tool="lasso" onclick="MC.export.pickLassoTool()" title="손으로 테두리 그리기 — 다시 누르면 종류 선택"><span class="ico-lasso"></span><span id="aiLassoLabel">올가미</span> ▾</button>
+              <span class="ai-lasso-menu" id="aiLassoMenu" style="display:none">
+                <button type="button" onclick="MC.export.setAiLassoMode('free')">자유 올가미</button>
+                <button type="button" onclick="MC.export.setAiLassoMode('poly')">다각형 올가미</button>
+                <button type="button" onclick="MC.export.setAiLassoMode('magnet')">자석 올가미</button>
+              </span>
+            </span>
+            <button type="button" class="ai-tool-btn" data-tool="wand" onclick="MC.export.setAiRegionTool('wand')" title="클릭한 곳과 비슷한 색 덩어리를 경계까지 잡기">✨ 자동</button>
+            <label class="ai-wand-tol" id="aiWandTol">
+              민감도
+              <input type="range" min="6" max="90" step="2" value="28" oninput="MC.export.setAiWandTolerance(this.value)">
+              <span id="aiWandTolValue">28</span>
+            </label>
+            <span class="ai-zoom-ctl">
+              <button type="button" class="ai-tool-btn" onclick="MC.export.aiZoomBy(1/1.25)" title="축소">−</button>
+              <span id="aiZoomLabel">100%</span>
+              <button type="button" class="ai-tool-btn" onclick="MC.export.aiZoomBy(1.25)" title="확대 (이미지 위에서 휠로도 확대/축소, 확대 중 빈 곳 드래그로 이동)">＋</button>
+              <button type="button" class="ai-tool-btn" onclick="MC.export.aiZoomReset()" title="원래 크기로">맞춤</button>
+            </span>
+          </div>
+          <!-- 오른쪽 아래 모서리 — 끌어서 이미지 칸 크기 조절 -->
+          <div class="ai-canvas-resize" id="aiCanvasResize" title="끌어서 이미지 칸 크기 조절"></div>
+          </div>
+          <div class="ai-canvas-status" id="aiCanvasStatus"><span class="dot"></span>참조 0장 연결됨</div>
+          <div class="ai-canvas-source" id="aiCanvasSource"></div>
+          <!-- 지도 캡처 대신 내 모델 화면으로 갈아 끼우기 — 주변이 없으면 재질 지시가 훨씬 잘 먹는다. -->
+          <div class="ai-base-swap">
+            <button type="button" class="ai-tool-btn" onclick="document.getElementById('aiBaseFile').click()" title="라이노·스케치업 등에서 뽑은 모델 화면(PNG/JPG)을 불러와 그 위에서 연습합니다">📁 파일에서 불러오기</button>
+            <input type="file" id="aiBaseFile" accept="image/*" class="file-input-hidden">
+          </div>
+        </div>
+
+        <div class="ai-ref-free" id="aiRefFree"></div>
+      </div>
+
+    </main>
+
+    <aside class="e-panel e-right" aria-label="레이어와 결과">
+      <div class="e-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" data-t="layer">레이어</button>
+        <button type="button" role="tab" aria-selected="false" data-t="result">결과</button>
+      </div>
+      <div class="e-pane on" id="ePaneLayer">
+        <div class="ai-layer-panel" id="aiLayerPanel">
+          <!-- 위쪽 손잡이 — 끌면 목록이 줄 단위로 늘고 준다(더블클릭하면 기본 5줄로) -->
+          <div class="ai-layer-grip" id="aiLayerGrip" title="끌어서 높이 조절 · 더블클릭하면 기본(5줄)으로"></div>
+          <div class="ai-layer-head" id="aiLayerHead" title="끌면 떼어낼 수 있습니다 · 떠 있을 때 더블클릭하면 다시 붙습니다">
+            <span>영역 레이어 <small id="aiLayerCount">0개</small></span>
+            <span class="ai-dock-btns">
+              <button type="button" data-dock title="떼어내기">⇱</button>
+              <button type="button" data-collapse title="접기 / 펴기">«</button>
+            </span>
+          </div>
+          <!-- 높이는 CSS로 5줄에 고정 — 비어 있어도 자리를 미리 잡아두고, 넘치면 안에서 스크롤된다. -->
+          <div class="ai-layer-list" id="aiLayerList"></div>
+          <!-- 포토샵식 아래 아이콘 줄 -->
+          <div class="ai-layer-tools">
+            <button type="button" id="aiLayerNewFolder" title="새 폴더 — 고른 레이어를 담습니다(안 고르면 빈 폴더)">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M1.9 12.7V3.7h3.8l1.3 1.6h7.1v7.4a.8.8 0 0 1-.8.8H2.7a.8.8 0 0 1-.8-.8Z"/></svg>
+            </button>
+            <button type="button" id="aiLayerNewLayer" title="새 레이어 — 이미지 가운데에 빈 사각형을 만듭니다">
+              <svg viewBox="0 0 16 16" width="14" height="14"><rect x="2.4" y="2.4" width="11.2" height="11.2" rx="2"/><path d="M8 5.4v5.2M5.4 8h5.2"/></svg>
+            </button>
+            <button type="button" id="aiLayerTrash" title="고른 레이어 삭제">
+              <svg viewBox="0 0 16 16" width="14" height="14"><path d="M2.8 4.4h10.4M6.3 4.4V2.9h3.4v1.5M4.3 4.4l.6 8.5a.9.9 0 0 0 .9.8h4.4a.9.9 0 0 0 .9-.8l.6-8.5"/></svg>
+            </button>
+          </div>
+        </div>
+        <dl class="e-info" id="eLayerInfo"><dd class="empty">레이어를 고르면 모양·범위·연결이 여기 보입니다.</dd></dl>
+      </div>
+      <div class="e-pane" id="ePaneResult">
+        <div class="ai-output-card" id="aiOutputCard">
+        <div class="ai-output-head" title="끌면 떼어낼 수 있습니다 · 오른쪽 칸에 끌어다 놓으면 다시 붙습니다">
+          <h3>출력 <span class="ai-output-count" id="aiOutputCount">0장</span></h3>
+          <span class="ai-dock-btns">
+            <button type="button" data-dock title="떼어내기">⇱</button>
+            <button type="button" data-collapse title="접기 / 펴기">«</button>
+          </span>
+        </div>
+        <div id="aiRenderGrid" class="ai-render-grid" style="display:none"></div>
+        <button class="btn-full primary" id="aiForkSaveBtn" style="display:none;margin-top:10px" onclick="MC.export.saveForkCapture()">💾 새 카드로 저장</button>
+        <div id="aiForkSaveStatus" class="hint" style="margin-top:8px"></div>
+        <div class="ai-empty-output" id="aiEmptyOutput">
+          <div class="ai-empty-ico">◎</div>
+          <div class="ai-empty-ttl">생성된 결과가 없습니다</div>
+          <div class="ai-empty-sub">왼쪽에서 참조 이미지를 연결하고<br>"AI 렌더 생성"을 눌러보세요.</div>
+        </div>
+        </div>
+
+      </div>
+    </aside>
+
+    <!-- 레거시 코드가 찾는 기존 설정 칸(모델 목록·화질·화면비 등). 화면엔 숨기고 왼쪽 시안 버튼이 같은 함수를 부른다.
+         문장칸(aiOverlayPrompt)·생성 버튼(aiRenderBtn)은 왼쪽으로 옮겼으므로 여기선 뺐다. -->
+    <div class="e-legacy-hidden" aria-hidden="true">
+      <div class="ai-render-pane ai-settings-pane">
+        <label class="ai-field-label" style="margin-top:0">Prompt</label>
+
+        <label class="ai-field-label">Model</label>
+        <button type="button" class="ai-select-toggle" id="aiModelToggle" onclick="MC.export.toggleAiModelPanel()">
+          <span id="aiModelToggleLabel">로컬(무료)</span><span class="chev">▾</span>
+        </button>
+        <div class="ai-select-panel" id="aiProviderRow" style="display:none">
+          <button type="button" class="ai-select-opt selected" data-provider="local" onclick="MC.export.setAiProvider('local')">
+            <span class="opt-name">로컬(무료)</span>
+            <span class="opt-desc">내 컴퓨터의 ComfyUI로 생성합니다. 무료·무제한, 참조 이미지 6장까지.</span>
+          </button>
+        </div>
+
+        <label class="ai-field-label">Images</label>
+        <div class="ai-count-row">
+          <button type="button" class="ai-count-btn selected" data-count="1" onclick="MC.export.setAiCount(1)">1</button>
+          <button type="button" class="ai-count-btn" data-count="2" onclick="MC.export.setAiCount(2)">2</button>
+          <button type="button" class="ai-count-btn" data-count="4" onclick="MC.export.setAiCount(4)">4</button>
+        </div>
+
+        <div class="ai-toggle-row">
+          <label class="ai-field-label" style="margin:0">Advanced</label>
+          <button type="button" class="ai-switch" id="aiAdvancedToggle" onclick="MC.export.toggleAiAdvanced()" aria-label="화면비 직접 선택"></button>
+        </div>
+        <div id="aiRatioRow" style="display:none">
+          <button type="button" class="ai-select-toggle" id="aiRatioToggle" onclick="MC.export.toggleAiRatioPanel()">
+            <span id="aiRatioToggleLabel">Auto</span><span class="chev">▾</span>
+          </button>
+          <div class="ai-ratio-grid" id="aiRatioGrid" style="display:none">
+            <button type="button" class="ai-ratio-btn selected" data-ratio="auto" onclick="MC.export.setAiAspectRatio('auto')">Auto</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="1:1" onclick="MC.export.setAiAspectRatio('1:1')">1:1</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="3:4" onclick="MC.export.setAiAspectRatio('3:4')">3:4</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="4:3" onclick="MC.export.setAiAspectRatio('4:3')">4:3</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="2:3" onclick="MC.export.setAiAspectRatio('2:3')">2:3</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="3:2" onclick="MC.export.setAiAspectRatio('3:2')">3:2</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="9:16" onclick="MC.export.setAiAspectRatio('9:16')">9:16</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="16:9" onclick="MC.export.setAiAspectRatio('16:9')">16:9</button>
+            <button type="button" class="ai-ratio-btn" data-ratio="21:9" onclick="MC.export.setAiAspectRatio('21:9')">21:9</button>
+          </div>
+        </div>
+
+        <label class="ai-field-label">Resolution</label>
+        <div class="ai-count-row">
+          <button type="button" class="ai-count-btn selected" data-resolution="1k" onclick="MC.export.setAiResolution('1k')">1K</button>
+          <button type="button" class="ai-count-btn" data-resolution="2k" onclick="MC.export.setAiResolution('2k')">2K</button>
+          <button type="button" class="ai-count-btn" data-resolution="4k" onclick="MC.export.setAiResolution('4k')">4K</button>
+        </div>
+
+        <label class="ai-field-label" id="aiQualityLabel" style="display:none">Quality</label>
+        <div class="ai-count-row" id="aiQualityRow" style="display:none">
+          <button type="button" class="ai-count-btn" data-quality="low" onclick="MC.export.setAiQuality('low')">Low</button>
+          <button type="button" class="ai-count-btn selected" data-quality="medium" onclick="MC.export.setAiQuality('medium')">Medium</button>
+          <button type="button" class="ai-count-btn" data-quality="high" onclick="MC.export.setAiQuality('high')">High</button>
+        </div>
+
+        <label class="ai-field-label" id="aiModeLabel" style="display:none">수정 모드</label>
+        <div class="ai-mode-row" id="aiModeRow" style="display:none">
+          <button type="button" class="ai-mode-btn selected" data-mode="preserve-shape" onclick="MC.export.setAiMode('preserve-shape')">형태 유지·재질 교체</button>
+          <button type="button" class="ai-mode-btn" data-mode="replace-building" onclick="MC.export.setAiMode('replace-building')">다른 건물로 교체</button>
+        </div>
+        <p class="hint" id="aiRenderHint">참조 이미지를 연결하면 형태는 가운데 이미지 그대로 두고 지정한 부위만 바꿔서 생성합니다(무료, 로컬 ComfyUI가 켜져 있어야 함, 참조 이미지 최대 6장).</p>
+
+        <!-- 체크박스는 제목 줄에 두고 설명은 아래로 내린다 — 3줄짜리 글이 체크박스 옆으로 감기면 읽기 나쁘다. -->
+        <label class="ai-checkbox-row">
+          <span class="ai-check-head">
+            <input type="checkbox" id="aiEnhanceSurroundings" onchange="MC.export.setAiEnhanceSurroundings(this.checked)">
+            주변도 사실적으로 다듬기
+          </span>
+          <span class="ai-check-note">도로·나무·다른 건물까지 함께 다듬습니다. 생성이 한 단계 더 걸려 시간이 늘어납니다.</span>
+        </label>
+
+      </div>
+
+    </div>
+  </div>
+</div>
+<dialog id="ePreview">
+  <div style="display:flex;align-items:center;margin-bottom:10px"><b>보낼 내용 미리보기</b><span class="e-sp"></span><button type="button" class="e-ghost" onclick="document.getElementById('ePreview').close()">닫기</button></div>
+  <div class="row"><div><img id="ePreviewMarker" alt="위치 표시 사진"><div class="thumbs" id="ePreviewThumbs"></div></div><pre id="ePreviewText"></pre></div>
+</dialog>
+<script src="js/api.js"></script>
+<script src="js/ui/util.js"></script>
+<script src="js/edit/shim.js"></script>
+<script src="js/ai/providers/local.js"></script>
+<script src="js/ai/providers/codex.js"></script>
+<script src="js/edit/edit-workbench.js"></script>
+<script src="js/edit/compose.js"></script>
+<script src="js/edit/edit-page.js"></script>
+</body>
+</html>

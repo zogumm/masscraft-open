@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>지형 시험장</title>
+<!-- 수치지도 지형 전환 시험장 — 버전1(index.html) 동결이라 별도 페이지로 시작(2026-09-30).
+     1단계: V-World 화면 안에서 지형을 바꿔 끼웠다 되돌릴 수 있는지만 확인한다. -->
+<script src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=YOUR_VWORLD_API_KEY"></script>
+<style>
+  html, body, #cesiumContainer { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  #panel { position: absolute; top: 12px; left: 12px; z-index: 10; background: #fff; padding: 10px 12px;
+           border-radius: 8px; font: 13px sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  #panel button { margin: 2px 4px 2px 0; }
+  #log { margin-top: 6px; white-space: pre; font-family: monospace; }
+</style>
+</head>
+<body>
+<div id="cesiumContainer"></div>
+<div id="panel">
+  <b>지형 시험장</b> (이천 388-2)<br>
+  <button id="btnVworld">V-World 지형</button>
+  <button id="btnFlat">평평한 땅</button>
+  <button id="btnHeight">대지 높이 재기</button>
+  <div id="log">준비 중…</div>
+</div>
+<script>
+  const SITE = { lon: 127.52158671, lat: 37.14764276 };
+  const el = id => document.getElementById(id);  // $는 V-World SDK가 jQuery로 쓴다 — 덮어쓰면 start()가 죽는다
+  const log = msg => { el('log').textContent = msg; };
+  let viewer, vworldTerrain;
+
+  vw.ws3dInitCallBack = () => {
+    viewer = vwMap._wsViewer;          // masscraft cesium-engine.js와 같은 방식으로 순정 Cesium을 꺼냄
+    vworldTerrain = viewer.terrainProvider;
+    window.lab = { viewer, vworldTerrain };  // 개발자도구에서 확인용
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(SITE.lon, SITE.lat - 0.004, 450),
+      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-35), roll: 0 }
+    });
+    log('지형 종류: ' + vworldTerrain.constructor.name);
+  };
+
+  // V-World SDK는 document.write로 부품을 뒤늦게 불러온다 — 페이지 load 전에 start()하면
+  // 'null.append' 오류로 초기화가 멈추고 초록 바탕만 남는다(2026-09-30 실측). 그래서 load 뒤에 시작.
+  let vwMap;
+  window.addEventListener('load', () => {
+    vwMap = new vw.Map();
+    vwMap.setOption({
+      mapId: 'cesiumContainer',
+      initPosition: new vw.CameraPosition(new vw.CoordZ(SITE.lon, SITE.lat, 3000), new vw.Direction(0, -90, 0)),
+      logo: false, navigation: false
+    });
+    vwMap.start();
+  });
+
+  function siteHeight() {
+    const h = viewer.scene.globe.getHeight(Cesium.Cartographic.fromDegrees(SITE.lon, SITE.lat));
+    return h === undefined ? '아직 못 읽음' : h.toFixed(2) + ' m';
+  }
+
+  el('btnVworld').onclick = () => { viewer.terrainProvider = vworldTerrain; log('V-World 지형으로 복귀'); };
+  el('btnFlat').onclick = () => { viewer.terrainProvider = new Cesium.EllipsoidTerrainProvider(); log('평평한 땅으로 교체'); };
+  el('btnHeight').onclick = () => log('지형: ' + viewer.terrainProvider.constructor.name +
+                                     '\n대지 높이: ' + siteHeight() +
+                                     '\n타일 로딩 끝: ' + viewer.scene.globe.tilesLoaded);
+</script>
+</body>
+</html>

@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>사실적 3D 시험장</title>
+<!-- 사실적 3D 뷰어 시험장 (2026-10-14) — 버전1(index.html) 동결이라 terrain-lab처럼 별도 페이지.
+     1단계: 매스 외벽 재질(돌+창), 실제 해 위치 그림자, 해질녘·밤 조명.
+     매스 자료: 건축법규검토 "masscraft에서 보기"로 넘어온 이태원동 258-46 자료를 보정해서 넣음 —
+     넘어온 자료는 대지선 남북 뒤집힘·매스 ~6m 어긋남·1층이 대지 전체인 버그가 있어(미수정),
+     대지선은 V-World 실제 필지, 매스는 실제 필지 위치로 옮기고 1층은 2층 평면으로 대신함. -->
+<!-- 1m 계단 지형: 높이 격자 → "k m 이상 영역" 외곽선(구멍 포함)을 d3-contour로 뽑아 판으로 쌓는다 -->
+<script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js"></script>
+<script src="https://map.vworld.kr/js/webglMapInit.js.do?version=3.0&apiKey=YOUR_VWORLD_API_KEY"></script>
+<style>
+  html, body, #cesiumContainer { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+  #panel { position: absolute; top: 12px; left: 12px; z-index: 10; background: rgba(255,255,255,.95); padding: 10px 12px;
+           border-radius: 8px; font: 13px "Malgun Gothic", sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.25); width: 260px; }
+  #panel button { margin: 2px 4px 2px 0; padding: 3px 8px; }
+  #panel input[type=range] { width: 100%; }
+  #log { margin-top: 6px; color: #555; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div id="cesiumContainer"></div>
+<div id="panel">
+  <b>사실적 3D 시험장</b> · 이태원동 258-46<br>
+  <button data-h="11">오전</button><button data-h="14">낮</button><button data-h="17.6">해질녘</button><button data-h="19.5">밤</button>
+  <div style="margin-top:4px">지형 <button data-t="raw">원래</button><button data-t="smooth">매끈</button><button data-t="step">1m 계단</button></div>
+  <div>시각 <span id="hourVal"></span></div>
+  <input id="hour" type="range" min="6" max="22" step="0.25" value="14">
+  <div id="log">준비 중…</div>
+</div>
+<script>
+  const el = id => document.getElementById(id);  // $는 V-World SDK가 jQuery로 쓴다 — 덮어쓰면 start()가 죽는다
+  const log = msg => { el('log').textContent = msg; };
+
+  const MASS = {
+    fh: 3,
+    site: [[126.9944877, 37.5416266], [126.9945506, 37.5416862], [126.9946964, 37.541599], [126.9945589, 37.5414715], [126.9943923, 37.541531]],
+    plan: [[126.9944901, 37.5416137], [126.994495, 37.5416182], [126.9945014, 37.5416242], [126.9945511, 37.5416242],
+           [126.9945513, 37.5415327], [126.994495, 37.5415327], [126.9944904, 37.5415327]],
+    floors: 4
+  };
+  const CENTER = MASS.site.reduce((a, p) => [a[0] + p[0] / MASS.site.length, a[1] + p[1] / MASS.site.length], [0, 0]);
+
+  // 외벽: 1.6m 칸마다 창 하나, 칸 일부는 막힌 벽. 밤에는 창 일부에 불이 켜진다(night 0~1).
+  const FACADE_GLSL = `
+    uniform vec2 repeat;
+    uniform float night;
+    czm_material czm_getMaterial(czm_materialInput materialInput) {
+      czm_material m = czm_getDefaultMaterial(materialInput);
+      vec2 st = materialInput.st * repeat;
+      vec2 f = fract(st);
+      vec2 cell = floor(st);
+      float h = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+      float solid = step(0.78, h);                                   // 칸의 약 22%는 막힌 벽
+      float win = (1.0 - solid) * step(0.18, f.x) * step(f.x, 0.82) * step(0.22, f.y) * step(f.y, 0.86);
+      float frame = win * (1.0 - step(0.21, f.x) * step(f.x, 0.79) * step(0.25, f.y) * step(f.y, 0.83));
+      float glassMask = win - frame;
+      float n = fract(sin(dot(floor(st * 6.0), vec2(39.3, 11.7))) * 9137.1);
+      vec3 stone = vec3(0.80, 0.76, 0.69) * (0.93 + 0.07 * n);
+      stone *= 1.0 - 0.18 * step(f.y, 0.07);                         // 층 사이 줄눈
+      vec3 glass = mix(vec3(0.10, 0.14, 0.18), vec3(0.45, 0.55, 0.63), f.y);
+      vec3 frameCol = vec3(0.22, 0.22, 0.23);
+      m.diffuse = stone * (1.0 - win) + frameCol * frame + glass * glassMask;
+      m.specular = 0.05 + 0.6 * glassMask;
+      m.shininess = 60.0;
+      float lit = glassMask * step(0.35, fract(h * 7.31));
+      // 그늘진 면이 숯처럼 까맣게 나와서(10-14 캡처) 하늘빛 몫을 더한다 — 밤엔 줄인다
+      m.emission = m.diffuse * 0.45 * (1.0 - 0.75 * night) + night * lit * vec3(1.0, 0.76, 0.42);
+      m.alpha = 1.0;
+      return m;
+    }`;
+
+  let viewer, groundH = null;
+  const facadeMats = [], massPrims = [];
+  let rawTerrain, smoothTerrain, grid = null, siteLine = null;
+
+  // ── 매끈한 지형 ──────────────────────────────────────────────────────────
+  // V-World 지형은 높이 점이 굵어 급경사에서 각진 덩어리가 되고 항공사진이 세로로 늘어진다(10-14 그멩님 캡처).
+  // 대지 주변만 높이를 촘촘히 읽어 부드럽게 다듬은 뒤 지형을 바꿔 끼운다. 바깥은 원래 지형과 서서히 섞는다.
+  // ⚠ 다듬기만 한 것이라 V-World 높이 자체가 틀린 곳(경사 방향 등)은 그대로다 — 정확도는 수치지도(3단계 가)로.
+  const GRID = { half: 320, step: 8, smoothM: 15, blendM: 80 };
+  const deg = Cesium.Math.toDegrees;
+
+  function blur(src, n, s) {
+    const r = Math.ceil(3 * s), k = [];
+    let sum = 0;
+    for (let i = -r; i <= r; i++) { const w = Math.exp(-(i * i) / (2 * s * s)); k.push(w); sum += w; }
+    k.forEach((w, i) => k[i] = w / sum);
+    const pass = (a, horiz) => {
+      const out = new Float32Array(a.length);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        let v = 0;
+        for (let t = -r; t <= r; t++) {
+          const ii = horiz ? Math.min(n - 1, Math.max(0, i + t)) : i, jj = horiz ? j : Math.min(n - 1, Math.max(0, j + t));
+          v += a[jj * n + ii] * k[t + r];
+        }
+        out[j * n + i] = v;
+      }
+      return out;
+    };
+    return pass(pass(src, true), false);
+  }
+
+  async function buildSmoothGrid() {
+    const n = Math.round(GRID.half * 2 / GRID.step) + 1;
+    const mPerLat = 111320, mPerLon = 111320 * Math.cos(Cesium.Math.toRadians(CENTER[1]));
+    const dLon = GRID.step / mPerLon, dLat = GRID.step / mPerLat;
+    const lon0 = CENTER[0] - GRID.half / mPerLon, lat0 = CENTER[1] - GRID.half / mPerLat;
+    const pts = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push(Cesium.Cartographic.fromDegrees(lon0 + i * dLon, lat0 + j * dLat));
+    // V-World 지형은 availability가 없어 sampleTerrainMostDetailed가 오류로 멈춘다(10-14 실측) — 최대 단계 15로 직접 읽는다
+    await Cesium.sampleTerrain(rawTerrain, 15, pts);
+    grid = { n, lon0, lat0, dLon, dLat, mPerLon, mPerLat, h: blur(Float32Array.from(pts, p => p.height || 0), n, GRID.smoothM / GRID.step) };
+  }
+
+  function gridHeight(lon, lat) {
+    const g = grid, fx = (lon - g.lon0) / g.dLon, fy = (lat - g.lat0) / g.dLat;
+    if (fx < 0 || fy < 0 || fx > g.n - 1 || fy > g.n - 1) return null;
+    const i = Math.min(g.n - 2, Math.floor(fx)), j = Math.min(g.n - 2, Math.floor(fy)), u = fx - i, v = fy - j;
+    const at = (a, b) => g.h[b * g.n + a];
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+  }
+
+  // 1m 등고 표현: 땅을 실제로 계단으로 깎으면 높이 격자를 따라 모서리가 톱니가 됐다(10-14 캡처) —
+  // 땅은 매끈하게 두고 1m마다 밝고 어두운 띠를 번갈아 칠해 지형모형처럼 보이게, 등고선은 정수 m에 긋고 5m마다 굵게.
+  // ⚠ 원본이 V-World 높이라 "정확해 보이지만 틀린" 레벨일 수 있다 — 실측급은 1:1000 수치지도로 교체해야 함.
+  const CONTOUR_GLSL = `
+    czm_material czm_getMaterial(czm_materialInput materialInput) {
+      czm_material m = czm_getDefaultMaterial(materialInput);
+      float h = materialInput.height;
+      float d1 = abs(fract(h + 0.5) - 0.5);
+      float d5 = abs(fract(h / 5.0 + 0.5) - 0.5) * 5.0;
+      // fwidth(GL_OES_standard_derivatives)는 V-World 지구 셰이더에서 꺼져 있어 렌더링이 멈췄다(10-14) — 고정 두께로
+      float l1 = 1.0 - smoothstep(0.03, 0.08, d1);
+      float l5 = 1.0 - smoothstep(0.06, 0.16, d5);
+      float band = mod(floor(h), 2.0);                      // 1m 띠 번갈아
+      float line = max(l1 * 0.6, l5 * 0.95);
+      vec3 bandCol = mix(vec3(1.0, 0.98, 0.92), vec3(0.25, 0.22, 0.18), band);
+      m.diffuse = mix(bandCol, mix(vec3(1.0, 0.97, 0.88), vec3(0.18, 0.14, 0.10), l5), line);
+      m.alpha = max(line, 0.16);
+      return m;
+    }`;
+
+  // ── 1m 계단 지형(지형모형) ──────────────────────────────────────────────
+  // 그멩님 요청(10-14): 땅 자체를 1m씩 층층이. 땅을 격자로 깎으면 모서리가 톱니가 돼서,
+  // 1m마다 "그 높이 이상인 영역" 외곽선을 구해 우드락처럼 판을 한 장씩 쌓는다(외곽선은 곡선 그대로).
+  // 판 아래 원래 땅은 MODEL.sink만큼 내려 판 위로 비치지 않게 한다. 판에는 항공사진을 못 입힌다.
+  const MODEL = { half: 150, step: 3, blurM: 4.5, sink: 10 };
+  let model = null;
+
+  function modelHeight(lon, lat) {
+    const g = model, fx = (lon - g.lon0) / g.dLon, fy = (lat - g.lat0) / g.dLat;
+    const i = Math.min(g.n - 2, Math.max(0, Math.floor(fx))), j = Math.min(g.n - 2, Math.max(0, Math.floor(fy)));
+    const u = Math.min(1, Math.max(0, fx - i)), v = Math.min(1, Math.max(0, fy - j)), at = (a, b) => g.h[b * g.n + a];
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+  }
+  const inModel = (lon, lat) => model && Math.abs(lon - CENTER[0]) * model.mPerLon < MODEL.half - 2 && Math.abs(lat - CENTER[1]) * model.mPerLat < MODEL.half - 2;
+
+  function inRoad(lon, lat, roads) {
+    for (const r of roads) {
+      const ring = r[0];
+      let c = false;
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j];
+        if ((yi > lat) !== (yj > lat) && lon < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c;
+      }
+      if (c) return true;
+    }
+    return false;
+  }
+
+  // V-World 항공사진 타일을 모아 모형 범위 한 장으로 붙인다(지도 엔진이 쓰는 것과 같은 사진층)
+  async function stitchAerial(west, south, east, north) {
+    const ip = viewer.imageryLayers.get(1).imageryProvider, ts = ip.tilingScheme;
+    const L = Math.min(16, ip.maximumLevel);
+    const sw = ts.positionToTileXY(Cesium.Cartographic.fromDegrees(west, south), L);
+    const ne = ts.positionToTileXY(Cesium.Cartographic.fromDegrees(east, north), L);
+    const r0 = ts.tileXYToRectangle(sw.x, sw.y, L);
+    const pxPerLon = 256 / deg(r0.width), pxPerLat = 256 / deg(r0.height);
+    const cw = Math.min(4096, Math.round((east - west) * pxPerLon)), ch = Math.min(4096, Math.round((north - south) * pxPerLat));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#8a8a7a'; g.fillRect(0, 0, cw, ch);
+    const jobs = [];
+    for (let x = Math.min(sw.x, ne.x); x <= Math.max(sw.x, ne.x); x++) for (let y = Math.min(sw.y, ne.y); y <= Math.max(sw.y, ne.y); y++) {
+      const rect = ts.tileXYToRectangle(x, y, L);
+      const req = ip.requestImage(x, y, L);
+      if (!req) continue;
+      jobs.push(Promise.resolve(req).then(img => {
+        const px = (deg(rect.west) - west) / (east - west) * cw, py = (north - deg(rect.north)) / (north - south) * ch;
+        g.drawImage(img, px, py, deg(rect.width) / (east - west) * cw, deg(rect.height) / (north - south) * ch);
+      }).catch(() => {}));
+    }
+    await Promise.all(jobs);
+    return { canvas, tiles: jobs.length, level: L };
+  }
+
+  async function buildTerraceModel() {
+    const n = Math.round(MODEL.half * 2 / MODEL.step) + 1;
+    const mPerLat = 111320, mPerLon = 111320 * Math.cos(Cesium.Math.toRadians(CENTER[1]));
+    const dLon = MODEL.step / mPerLon, dLat = MODEL.step / mPerLat;
+    const lon0 = CENTER[0] - MODEL.half / mPerLon, lat0 = CENTER[1] - MODEL.half / mPerLat;
+    const pts = [];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) pts.push(Cesium.Cartographic.fromDegrees(lon0 + i * dLon, lat0 + j * dLat));
+    await Cesium.sampleTerrain(rawTerrain, 15, pts);
+    // 살짝만 다듬는다(V-World의 각진 면만 없앨 정도) — 많이 다듬으면 실제 단차가 뭉개진다
+    const h = blur(Float32Array.from(pts, p => p.height || 0), n, MODEL.blurM / MODEL.step);
+    model = { n, lon0, lat0, dLon, dLat, mPerLon, mPerLat, h };
+
+    // 도로(지적도 지목 '도' 필지, lab-data에 미리 받아둠): 그 자리는 계단을 파내고 실제 높이를 따르는 경사면을 깐다
+    const roads = (await (await fetch('lab-data/itaewon_258_46_roads.json')).json()).roads;
+    const road = new Uint8Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) road[j * n + i] = inRoad(lon0 + i * dLon, lat0 + j * dLat, roads) ? 1 : 0;
+    const field = Array.from(h, (v, k) => road[k] ? -1e6 : v);
+
+    let lo = Infinity, hi = -Infinity;
+    h.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); });
+    const k0 = Math.floor(lo), levels = [];
+    for (let k = k0; k <= Math.floor(hi); k++) levels.push(k);
+    const layers = d3.contours().size([n, n]).thresholds(levels)(field);
+
+    // 사진 좌표(st)를 꼭짓점마다 미리 붙인다 — 셰이더에서 화면 위치로 사진을 찾는 방식은
+    // 이 V-World 판 Cesium에서 사진이 줄무늬로 늘어져 실패했다(10-14)
+    const west = lon0, south = lat0, east = lon0 + (n - 1) * dLon, north = lat0 + (n - 1) * dLat;
+    const toLL = ([x, y]) => [lon0 + Math.min(n - 1, Math.max(0, x - 0.5)) * dLon, lat0 + Math.min(n - 1, Math.max(0, y - 0.5)) * dLat];  // d3 좌표는 0.5칸 밀려 있다
+    const top = { pos: [], st: [], idx: [] }, side = { pos: [], idx: [] };
+    const addTopVert = (lon, lat, z) => {
+      const c = Cesium.Cartesian3.fromDegrees(lon, lat, z);
+      top.pos.push(c.x, c.y, c.z);
+      top.st.push((lon - west) / (east - west), (lat - south) / (north - south));
+      return top.pos.length / 3 - 1;
+    };
+    layers.forEach(layer => {
+      const k = layer.value, bottom = k === k0 ? k0 - 3 : k - 1;
+      layer.coordinates.forEach(poly => {
+        const rings = poly.map(r => r.slice(0, -1).map(toLL)).filter(r => r.length >= 3);
+        if (!rings.length) return;
+        // 윗면: 외곽+구멍을 삼각형으로
+        const flat = [], holeIdx = [];
+        rings.forEach((r, ri) => { if (ri) holeIdx.push(flat.length); r.forEach(([lon, lat]) => flat.push(new Cesium.Cartesian2(lon, lat))); });
+        const tri = Cesium.PolygonPipeline.triangulate(flat, holeIdx);
+        const base = top.pos.length / 3;
+        flat.forEach(p => addTopVert(p.x, p.y, k));
+        tri.forEach(t => top.idx.push(base + t));
+        // 옆면(1m 단차 벽)
+        rings.forEach(r => r.forEach((a, i) => {
+          const b = r[(i + 1) % r.length], s0 = side.pos.length / 3;
+          [[a, bottom], [b, bottom], [b, k], [a, k]].forEach(([[lon, lat], z]) => { const c = Cesium.Cartesian3.fromDegrees(lon, lat, z); side.pos.push(c.x, c.y, c.z); });
+          side.idx.push(s0, s0 + 1, s0 + 2, s0, s0 + 2, s0 + 3);
+        }));
+      });
+    });
+
+    // 도로 경사면: 도로 칸(네 꼭짓점 중 하나라도 도로)을 실제 높이로 삼각형 두 장씩
+    let roadCells = 0;
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      if (!(road[j * n + i] || road[j * n + i + 1] || road[(j + 1) * n + i] || road[(j + 1) * n + i + 1])) continue;
+      const v = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => addTopVert(lon0 + a * dLon, lat0 + b * dLat, h[b * n + a] + 0.05));
+      top.idx.push(v[0], v[1], v[2], v[0], v[2], v[3]);
+      roadCells++;
+    }
+
+    const makeGeom = (g, withSt) => {
+      const attributes = { position: new Cesium.GeometryAttribute({ componentDatatype: Cesium.ComponentDatatype.DOUBLE, componentsPerAttribute: 3, values: new Float64Array(g.pos) }) };
+      if (withSt) attributes.st = new Cesium.GeometryAttribute({ componentDatatype: Cesium.ComponentDatatype.FLOAT, componentsPerAttribute: 2, values: new Float32Array(g.st) });
+      return Cesium.GeometryPipeline.computeNormal(new Cesium.Geometry({
+        attributes, indices: new Uint32Array(g.idx), primitiveType: Cesium.PrimitiveType.TRIANGLES,
+        boundingSphere: Cesium.BoundingSphere.fromVertices(g.pos)
+      }));
+    };
+
+    const aerial = await stitchAerial(west, south, east, north);
+    // 판끼리 서로 그림자를 주고받으면 희뿌연 네모 얼룩이 생겼다(10-14) — 받기만 한다
+    viewer.scene.primitives.add(new Cesium.Primitive({ asynchronous: false,
+      geometryInstances: new Cesium.GeometryInstance({ geometry: makeGeom(top, true) }),
+      appearance: new Cesium.MaterialAppearance({ material: Cesium.Material.fromType('Image', { image: aerial.canvas.toDataURL('image/jpeg', 0.9) }),
+        materialSupport: Cesium.MaterialAppearance.MaterialSupport.TEXTURED, translucent: false, faceForward: true }),
+      shadows: Cesium.ShadowMode.RECEIVE_ONLY
+    }));
+    viewer.scene.primitives.add(new Cesium.Primitive({ asynchronous: false,
+      geometryInstances: new Cesium.GeometryInstance({ geometry: makeGeom(side, false) }),
+      appearance: new Cesium.MaterialAppearance({ material: Cesium.Material.fromType('Color', { color: Cesium.Color.fromCssColorString('#a08a6c') }),
+        materialSupport: Cesium.MaterialAppearance.MaterialSupport.BASIC, translucent: false, faceForward: true }),
+      shadows: Cesium.ShadowMode.RECEIVE_ONLY
+    }));
+    return { levels: levels.length, topTris: top.idx.length / 3, sideQuads: side.idx.length / 6, roadCells, aerialTiles: aerial.tiles, aerialLevel: aerial.level, canvas: [aerial.canvas.width, aerial.canvas.height] };
+  }
+
+  function blendWeight(lon, lat) {
+    const d = Math.max(Math.abs(lon - CENTER[0]) * grid.mPerLon, Math.abs(lat - CENTER[1]) * grid.mPerLat);
+    return Math.min(1, Math.max(0, (GRID.half - d) / GRID.blendM));
+  }
+
+  function makeSmoothTerrain() {
+    const W = 32;
+    const provider = new Cesium.CustomHeightmapTerrainProvider({
+      width: W, height: W,
+      callback: (x, y, level) => {
+        const rect = provider.tilingScheme.tileXYToRectangle(x, y, level);
+        // 타일이 통째로 다듬은 범위 안이면 V-World를 다시 읽지 않고 높이 자료로 바로 채운다 —
+        // 타일마다 V-World를 읽으면 항공사진이 한참 흐릿하게 머물렀다(10-14)
+        const corners = [[rect.west, rect.south], [rect.west, rect.north], [rect.east, rect.south], [rect.east, rect.north]];
+        if (corners.every(([lo, la]) => blendWeight(deg(lo), deg(la)) >= 1)) {
+          const out = new Float32Array(W * W);
+          for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) {
+            const g = gridHeight(deg(rect.west + (rect.east - rect.west) * c / (W - 1)), deg(rect.north - (rect.north - rect.south) * r / (W - 1)));
+            const lo = deg(rect.west + (rect.east - rect.west) * c / (W - 1)), la = deg(rect.north - (rect.north - rect.south) * r / (W - 1));
+            out[r * W + c] = inModel(lo, la) ? g - MODEL.sink : g;
+          }
+          return out;
+        }
+        const pts = [];
+        for (let r = 0; r < W; r++) for (let c = 0; c < W; c++) {
+          pts.push(new Cesium.Cartographic(rect.west + (rect.east - rect.west) * c / (W - 1), rect.north - (rect.north - rect.south) * r / (W - 1)));
+        }
+        // V-World 지형은 한국 범위뿐이라 지구 전체급 큰 타일은 읽기가 실패하고, 실패 하나가 지형 전체를 멈췄다(10-14).
+        // 실패하면 한 단계씩 낮춰 다시 읽고, 끝까지 안 되면 평평하게(0m) 채운다.
+        const tryLevel = L => Cesium.sampleTerrain(rawTerrain, L, pts).catch(() => L > 0 ? tryLevel(L - 1) : pts.map(q => Object.assign(q, { height: 0 })));
+        return tryLevel(Math.min(level, 15)).then(res => {
+          const out = new Float32Array(W * W);
+          res.forEach((p, i) => {
+            let h = p.height || 0;
+            const lon = deg(p.longitude), lat = deg(p.latitude), w = blendWeight(lon, lat);
+            if (w > 0) { const g = gridHeight(lon, lat); if (g !== null) h = h * (1 - w) + g * w; }
+            out[i] = inModel(lon, lat) ? h - MODEL.sink : h;
+          });
+          return out;
+        });
+      }
+    });
+    return provider;
+  }
+
+  // 건물 바닥 높이 = 평면 꼭짓점들 중 가장 낮은 땅 높이(경사지에서 한쪽이 뜨지 않게).
+  // 화면에 올라온 지형(globe.getHeight)에서 읽으면 그 순간의 타일 상세도에 따라 80.9/67.5/86.3m처럼
+  // 매번 달라져 건물이 떠 보였다(10-14) — 그래서 높이 자료에서 직접 계산한다.
+  async function siteGround(smooth) {
+    if (model) return Math.floor(Math.min(...MASS.plan.map(([lon, lat]) => modelHeight(lon, lat))));  // 계단 윗면 = 정수 m
+    if (smooth) return Math.min(...MASS.plan.map(([lon, lat]) => gridHeight(lon, lat)));
+    const pts = MASS.plan.map(([lon, lat]) => Cesium.Cartographic.fromDegrees(lon, lat));
+    await Cesium.sampleTerrain(rawTerrain, 15, pts);
+    return Math.min(...pts.map(q => q.height));
+  }
+
+  async function useTerrain(provider, label) {
+    viewer.terrainProvider = provider;
+    groundH = await siteGround(provider === smoothTerrain);
+    buildMass();
+    setHour(parseFloat(el('hour').value));
+    log(`${label} · 대지 높이 ${groundH.toFixed(1)}m · 매스 ${MASS.floors}층 (모양 확인용, 면적은 법규검토 기준 아님)`);
+  }
+
+  function metersBetween(a, b) {
+    return Cesium.Cartesian3.distance(Cesium.Cartesian3.fromDegrees(a[0], a[1]), Cesium.Cartesian3.fromDegrees(b[0], b[1]));
+  }
+
+  function buildMass() {
+    massPrims.splice(0).forEach(pr => viewer.scene.primitives.remove(pr));
+    facadeMats.length = 0;
+    const add = pr => { massPrims.push(pr); return viewer.scene.primitives.add(pr); };
+    const ring = MASS.plan;
+    for (let f = 0; f < MASS.floors; f++) {
+      const base = groundH + f * MASS.fh, top = base + MASS.fh;
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        const len = metersBetween(a, b);
+        if (len < 0.05) continue;
+        const mat = new Cesium.Material({
+          fabric: { uniforms: { repeat: new Cesium.Cartesian2(Math.max(1, Math.round(len / 1.6)), 1), night: 0 }, source: FACADE_GLSL }
+        });
+        facadeMats.push(mat);
+        add(new Cesium.Primitive({ asynchronous: false,
+          geometryInstances: new Cesium.GeometryInstance({
+            geometry: new Cesium.WallGeometry({
+              positions: Cesium.Cartesian3.fromDegreesArray([a[0], a[1], b[0], b[1]]),
+              minimumHeights: [base, base], maximumHeights: [top, top]
+            })
+          }),
+          appearance: new Cesium.MaterialAppearance({ material: mat, faceForward: true, closed: false, translucent: false }), // 기본값은 반투명이라 안쪽 층선이 비쳤다
+          shadows: Cesium.ShadowMode.ENABLED
+        }));
+      }
+    }
+    // 지붕: 맨 위층 평면 위에 밝은 콘크리트 판
+    const roofH = groundH + MASS.floors * MASS.fh;
+    add(new Cesium.Primitive({ asynchronous: false,
+      geometryInstances: new Cesium.GeometryInstance({
+        geometry: new Cesium.PolygonGeometry({
+          polygonHierarchy: new Cesium.PolygonHierarchy(Cesium.Cartesian3.fromDegreesArray(ring.flat())),
+          height: roofH, extrudedHeight: roofH + 0.4
+        })
+      }),
+      appearance: new Cesium.MaterialAppearance({ material: Cesium.Material.fromType('Color', { color: Cesium.Color.fromCssColorString('#cfcac0') }) }),
+      shadows: Cesium.ShadowMode.ENABLED
+    }));
+    // 실제 필지선(V-World 지적) — 실선
+    if (siteLine) return;
+    siteLine = viewer.entities.add({
+      polyline: {
+        positions: Cesium.Cartesian3.fromDegreesArray(MASS.site.concat([MASS.site[0]]).flat()),
+        width: 3, material: Cesium.Color.fromCssColorString('#ffd23f'), clampToGround: true
+      }
+    });
+  }
+
+  function setHour(h) {
+    el('hour').value = h;
+    const hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+    el('hourVal').textContent = `${hh}:${String(mm).padStart(2, '0')}`;
+    const now = new Date();
+    viewer.clock.currentTime = Cesium.JulianDate.fromDate(new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm));
+    // 해 지는 시간(10월 서울 ≈ 17:50) 전후로 창에 불이 들어온다
+    const night = Math.min(1, Math.max(0, (h - 17.3) / 1.2, (7.2 - h) / 1.0));
+    facadeMats.forEach(m => { m.uniforms.night = night; });
+    // 해가 지평선 바로 아래여도 옆에서 비추는 빛으로 계산돼 밤에 벽이 더 밝아졌다 — 세기를 같이 내린다
+    viewer.scene.light.intensity = 2.0 * (1 - 0.95 * night);
+    // V-World 항공사진은 해 위치에 반응하지 않아 밤에도 대낮이었다 — 밝기를 직접 내린다
+    for (let i = 0; i < viewer.imageryLayers.length; i++) viewer.imageryLayers.get(i).brightness = 1 - 0.6 * night;  // 0.8은 새까매서(10-14) 완화
+  }
+
+  function waitForGround() {
+    return new Promise(resolve => {
+      const carto = Cesium.Cartographic.fromDegrees(CENTER[0], CENTER[1]);
+      let tries = 0;
+      const tick = () => {
+        const h = viewer.scene.globe.getHeight(carto);
+        // tilesLoaded까지 봐야 한다 — 거친 타일만 올라온 상태의 높이는 20m 가까이 틀린다(cesium-engine.js 참고)
+        if ((typeof h === 'number' && viewer.scene.globe.tilesLoaded) || ++tries > 60) return resolve(h);
+        setTimeout(tick, 250);
+      };
+      tick();
+    });
+  }
+
+  vw.ws3dInitCallBack = async () => {
+    viewer = vwMap._wsViewer;
+    window.lab = { viewer, MASS };  // 개발자도구 확인용
+    viewer.shadows = true;
+    viewer.terrainShadows = Cesium.ShadowMode.RECEIVE_ONLY;
+    viewer.shadowMap.softShadows = true;
+    viewer.shadowMap.size = 4096;
+    viewer.shadowMap.darkness = 0.35;
+    viewer.scene.globe.enableLighting = true;
+    // V-World가 해를 안 따라가는 고정 조명을 걸어둬서 시각을 바꿔도 밤이 안 됐다(10-14 실측) — 해 조명으로 교체
+    viewer.scene.light = new Cesium.SunLight();
+    viewer.clock.shouldAnimate = false;
+    // V-World SDK가 start() 직후 카메라를 덮어쓰므로 조금 기다렸다 보낸다(cesium-engine.js flyToAndConfirm 참고)
+    setTimeout(() => viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(CENTER[0] - 0.0004, CENTER[1] - 0.0007, 110),
+      orientation: { heading: Cesium.Math.toRadians(25), pitch: Cesium.Math.toRadians(-28), roll: 0 }, duration: 1.5
+    }), 1500);
+    log('지형 높이 읽는 중…');
+    await new Promise(r => setTimeout(r, 3500));
+    groundH = await waitForGround();
+    if (typeof groundH !== 'number') { log('⚠ 지형 높이를 못 읽었습니다 — 새로고침해 보세요'); return; }
+    rawTerrain = viewer.terrainProvider;
+    window.lab.rawTerrain = rawTerrain;
+    if (TERRAIN === 'raw') return useTerrain(rawTerrain, '원래 지형(V-World)');
+    log('대지 주변 높이를 촘촘히 읽는 중…');
+    await buildSmoothGrid();
+    smoothTerrain = makeSmoothTerrain();
+    if (TERRAIN === 'step') {
+      log('1m 계단 모형 만드는 중…');
+      const info = await buildTerraceModel();
+      window.lab.terrace = info;
+      addLevelLabels();
+    }
+    await useTerrain(smoothTerrain, TERRAIN === 'step' ? '1m 계단 지형' : '매끈한 지형');
+  };
+
+  // 대지 꼭짓점 레벨(다듬은 높이, 0.1m) + 건물 1층 바닥 레벨
+  function addLevelLabels() {
+    const label = (lon, lat, h, text, color) => viewer.entities.add({
+      position: Cesium.Cartesian3.fromDegrees(lon, lat, h + 1.2),
+      label: { text, font: 'bold 13px Malgun Gothic, sans-serif', fillColor: color, outlineColor: Cesium.Color.BLACK, outlineWidth: 3,
+               style: Cesium.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+               verticalOrigin: Cesium.VerticalOrigin.BOTTOM }
+    });
+    MASS.site.forEach(([lon, lat]) => { const h = modelHeight(lon, lat); label(lon, lat, Math.floor(h), 'EL ' + h.toFixed(1), Cesium.Color.WHITE); });
+    const base = Math.floor(Math.min(...MASS.plan.map(([lon, lat]) => modelHeight(lon, lat))));
+    const c = MASS.plan.reduce((a, q) => [a[0] + q[0] / MASS.plan.length, a[1] + q[1] / MASS.plan.length], [0, 0]);
+    label(c[0], c[1], base + MASS.floors * MASS.fh + 1, '1층 바닥 EL ' + base.toFixed(1), Cesium.Color.fromCssColorString('#ffd23f'));
+  }
+
+  // V-World 지형은 한번 빼면 다시 끼워도 항공사진이 안 붙었다(10-14) — 전환은 페이지를 다시 연다
+  const TERRAIN = new URLSearchParams(location.search).get('terrain') || 'step';  // raw | smooth | step
+  document.querySelectorAll('#panel button[data-t]').forEach(b => {
+    if (b.dataset.t === TERRAIN) b.style.fontWeight = 'bold';
+    b.onclick = () => { location.search = '?terrain=' + b.dataset.t; };
+  });
+
+  el('hour').oninput = e => viewer && groundH !== null && setHour(parseFloat(e.target.value));
+  document.querySelectorAll('#panel button[data-h]').forEach(b => {
+    b.onclick = () => viewer && groundH !== null && setHour(parseFloat(b.dataset.h));
+  });
+
+  // V-World SDK는 document.write로 부품을 뒤늦게 불러온다 — load 뒤에 start()해야 한다(terrain-lab.html 참고)
+  let vwMap;
+  window.addEventListener('load', () => {
+    vwMap = new vw.Map();
+    vwMap.setOption({
+      mapId: 'cesiumContainer',
+      initPosition: new vw.CameraPosition(new vw.CoordZ(CENTER[0], CENTER[1], 3000), new vw.Direction(0, -90, 0)),
+      logo: false, navigation: false
+    });
+    vwMap.start();
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "1": {"class_type": "UnetLoaderGGUF", "inputs": {"unet_name": "flux-2-klein-4b-Q4_K_M.gguf"}},
+  "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_4b_fp4_flux2.safetensors", "type": "flux2", "device": "default"}},
+  "3": {"class_type": "VAELoader", "inputs": {"vae_name": "flux2-vae.safetensors"}},
+  "4": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["2", 0], "text": ""}},
+  "5": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["4", 0]}},
+  "60": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "euler"}},
+  "61": {"class_type": "Flux2Scheduler", "inputs": {"steps": 4, "width": 1024, "height": 1024}},
+  "62": {"class_type": "CFGGuider", "inputs": {"model": ["1", 0], "positive": null, "negative": ["5", 0], "cfg": 1}},
+  "63": {"class_type": "RandomNoise", "inputs": {"noise_seed": 0}},
+  "64": {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": 1024, "height": 1024, "batch_size": 1}},
+  "65": {"class_type": "SamplerCustomAdvanced", "inputs": {"noise": ["63", 0], "guider": ["62", 0], "sampler": ["60", 0], "sigmas": ["61", 0], "latent_image": ["64", 0]}},
+  "66": {"class_type": "VAEDecode", "inputs": {"samples": ["65", 0], "vae": ["3", 0]}},
+  "67": {"class_type": "SaveImage", "inputs": {"images": ["66", 0], "filename_prefix": "masscraft_ai_render"}}
+}
